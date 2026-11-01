@@ -176,11 +176,11 @@ lint-md:
 
 # Format TOML configuration files using taplo
 format-toml:
-    uv run taplo format
+    @if command -v taplo >/dev/null 2>&1; then taplo format; else uv run taplo format; fi
 
 # Check TOML formatting without modifying files
 format-toml-check:
-    uv run taplo format --check
+    @if command -v taplo >/dev/null 2>&1; then taplo format --check; else uv run taplo format --check; fi
 
 # Format justfile using just --fmt
 format-just:
