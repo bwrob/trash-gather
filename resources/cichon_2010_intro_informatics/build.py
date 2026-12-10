@@ -95,6 +95,7 @@ p code, li code, td code { background: #f6f8fa; padding: 0 0.15em; border-radius
 .callout.pitfall { border-color: #e0b0a4; background: #fcf3f1; }
 .callout.c17, .callout.c23 { border-color: #a9c3da; background: #f2f6fa; }
 .callout.new { border-color: #a8cfb6; background: #f1f8f3; }
+.callout.summary { border-color: #c4b2dc; background: #f7f3fb; }
 .callout-head { display: block; font-family: sans-serif; font-size: 0.8em;
                 text-transform: uppercase; letter-spacing: 0.05em; }
 .proof { margin: 0.6em 0 0.9em 0.8em; }

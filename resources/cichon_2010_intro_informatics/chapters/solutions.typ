@@ -3,8 +3,11 @@
 
 #heading(numbering: none, outlined: true)[Solutions]
 
-Each exercise is repeated in grey, followed by a terse solution: enough to
-check an answer or get unstuck, not a substitute for writing the program.
+Each exercise is repeated in grey, followed by a worked solution. The
+solutions explain the reasoning, not just the result: why an approach
+works, where the traps are, and how to check the answer. Try each
+exercise before reading its solution; reading a program is no substitute
+for writing it.
 
 #let chapter-solutions(title, ex) = {
   heading(level: 2, numbering: none, outlined: false, title)

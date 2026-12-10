@@ -1,6 +1,6 @@
 # Introduction to Computer Science with Examples in C (English edition)
 
-A concise English rewrite of the Polish lecture notes *Wstęp do informatyki
+An English rewrite of the Polish lecture notes *Wstęp do informatyki
 z przykładami w języku C* by Jacek Cichoń and Przemysław Kobylański (WPPT,
 Wrocław University of Science and Technology, 2010).
 Original: <https://cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf>.
@@ -15,7 +15,7 @@ Original: <https://cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf>.
 
 ## Changes from the original
 
-- Translated, condensed, and modernised to ISO C17 (`bool`, `size_t`,
+- Translated and modernised to ISO C17 (`bool`, `size_t`,
   `<stdint.h>`, `const`, C99 declarations), with notes on C23.
 - Every listing is a real file in `code/`, compiled with
   `-std=c17 -Wall -Wextra -pedantic -Werror`.
@@ -28,7 +28,10 @@ Original: <https://cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf>.
   summation, Welford's variance (exercise), Lamé's theorem, edit
   distance, quicksort pitfalls, adaptive merge sorts, regex engines,
   Church–Turing thesis, and pointers to current results.
-- Appendix with terse solutions to all exercises and problems. Both the
+- Narrative, explanatory prose that motivates each topic, with a boxed
+  summary at the start of every section.
+- Appendix with worked, fully explained solutions to all exercises and
+  problems. Both the
   chapters and the appendix render them from `chapters/exercises.typ`.
 - Unfinished sections completed: dynamic programming (4.4), finite
   automata (4.6), rewriting systems (4.7), the universal function (5.3),

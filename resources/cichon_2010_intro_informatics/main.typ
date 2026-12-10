@@ -11,7 +11,7 @@
     #html.elem("p", attrs: (class: "booktitle"))[#title]
     #html.elem("p", attrs: (class: "booksubtitle"))[#subtitle]
     #html.elem("p", attrs: (class: "authors"))[after lecture notes by \ Jacek Cichoń and Przemysław Kobylański]
-    #html.elem("p", attrs: (class: "edition"))[Concise English edition, modernised to ISO C17. Original (Polish): #link("https://cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf")[cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf]]
+    #html.elem("p", attrs: (class: "edition"))[English edition, modernised to ISO C17. Original (Polish): #link("https://cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf")[cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf]]
   ]
 } else {
   set page(header: none, footer: none, numbering: none)
@@ -32,7 +32,7 @@
   ]
   v(1.2fr)
   text(size: if is-phone { 8pt } else { 9pt }, fill: c-muted)[
-    Concise English edition, modernised to ISO C17. \
+    English edition, modernised to ISO C17. \
     Original (Polish): #link("https://cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf")[`cs.pwr.edu.pl/cichon/Materialy/IntroInfo.pdf`]
   ]
   pagebreak()
@@ -53,8 +53,11 @@ Programming, like swimming, cannot be learnt from a book alone. Type in
 the programs, break them, and write many more of your own.
 
 #new[
-  This edition is a translation and condensation of the 2010 Polish notes.
-  Beyond translation it:
+  This edition is an English rewrite of the 2010 Polish notes. Beyond
+  translation it:
+  - *explains* the material in narrative form, motivating each topic
+    before it is formalised, and opens every section with a boxed summary
+    of its main points;
   - *modernises the code* to ISO C17 (`bool`, `size_t`, `const`,
     `<stdint.h>`, declarations in `for`), notes what C23 changes, and
     makes every listing a real `.c` file compiled with
@@ -74,8 +77,8 @@ the programs, break them, and write many more of your own.
     binary search, the quicksort the original announced, and pointers to
     current results (AKS, Harvey–van der Hoeven, Backurs–Indyk) and
     practice (Timsort, introsort, regex engines, static analysis);
-  - *adds* an appendix with terse solutions to every exercise and
-    problem, each statement repeated.
+  - *adds* an appendix with worked, fully explained solutions to every
+    exercise and problem, each statement repeated.
 ]
 
 #if not is-epub {

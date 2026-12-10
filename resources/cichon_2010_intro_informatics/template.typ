@@ -88,6 +88,7 @@
   c23: ("C23", c-def),
   new: ("New in this edition", c-ex),
   aside: ("Aside", c-muted),
+  summary: ("In this section", c-thm),
 )
 
 #let callout(kind, body) = {
@@ -112,6 +113,7 @@
 #let c23 = callout.with("c23")
 #let new = callout.with("new")
 #let aside = callout.with("aside")
+#let summary = callout.with("summary")
 
 // --- exercises ----------------------------------------------------------
 // Each exercise is a dictionary (q: statement, a: solution), defined once in
