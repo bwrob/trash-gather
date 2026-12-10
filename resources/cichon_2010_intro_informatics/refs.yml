@@ -1,0 +1,80 @@
+harel:
+  type: book
+  title: "Algorithmics: The Spirit of Computing"
+  author: Harel, David
+  edition: 3
+  publisher: Addison-Wesley
+  date: 2004
+kr:
+  type: book
+  title: The C Programming Language
+  author: ["Kernighan, Brian W.", "Ritchie, Dennis M."]
+  edition: 2
+  publisher: Prentice Hall
+  date: 1988
+gustedt:
+  type: book
+  title: Modern C
+  author: Gustedt, Jens
+  publisher: Manning
+  date: 2019
+iso:
+  type: report
+  title: "ISO/IEC 9899:2018 — Programming languages — C"
+  author: ISO/IEC JTC1/SC22/WG14
+  date: 2018
+iso23:
+  type: report
+  title: "ISO/IEC 9899:2024 — Programming languages — C (C23)"
+  author: ISO/IEC JTC1/SC22/WG14
+  date: 2024
+clrs:
+  type: book
+  title: Introduction to Algorithms
+  author: ["Cormen, Thomas H.", "Leiserson, Charles E.", "Rivest, Ronald L.", "Stein, Clifford"]
+  edition: 4
+  publisher: MIT Press
+  date: 2022
+goldberg:
+  type: article
+  title: What Every Computer Scientist Should Know About Floating-Point Arithmetic
+  author: Goldberg, David
+  date: 1991
+  parent:
+    type: periodical
+    title: ACM Computing Surveys
+    volume: 23
+    issue: 1
+  page-range: 5-48
+higham:
+  type: book
+  title: Accuracy and Stability of Numerical Algorithms
+  author: Higham, Nicholas J.
+  edition: 2
+  publisher: SIAM
+  date: 2002
+sipser:
+  type: book
+  title: Introduction to the Theory of Computation
+  author: Sipser, Michael
+  edition: 3
+  publisher: Cengage
+  date: 2012
+knuth:
+  type: book
+  title: "The Art of Computer Programming, Vol. 2: Seminumerical Algorithms"
+  author: Knuth, Donald E.
+  edition: 3
+  publisher: Addison-Wesley
+  date: 1997
+harvey:
+  type: article
+  title: Integer multiplication in time O(n log n)
+  author: ["Harvey, David", "van der Hoeven, Joris"]
+  date: 2021
+  parent:
+    type: periodical
+    title: Annals of Mathematics
+    volume: 193
+    issue: 2
+  page-range: 563-617

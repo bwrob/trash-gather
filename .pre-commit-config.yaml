@@ -59,7 +59,7 @@ repos:
 
       - id: taplo
         name: taplo format
-        entry: uv run taplo format --check
+        entry: taplo format --check
         language: system
         pass_filenames: false
         files: \.toml$
