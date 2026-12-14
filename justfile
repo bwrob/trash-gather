@@ -15,7 +15,7 @@ export CPP_STD := "c++17"
 # C Compiler & Build Tooling
 
 CC := "gcc"
-CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -std=" + C_STD + " -g -fsanitize=address,undefined -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
 SRC_CFLAGS := CFLAGS + " -Wpedantic"
 COV_FLAGS := CFLAGS + " --coverage"
 SRC_COV_FLAGS := SRC_CFLAGS + " --coverage"
@@ -37,8 +37,8 @@ BENCH_CC := "clang"
 BENCH_CXX := "clang++"
 BREW_BENCH_INC := `pkg-config --cflags-only-I benchmark 2>/dev/null || if [ -d /opt/homebrew/opt/google-benchmark/include ]; then echo "-I/opt/homebrew/opt/google-benchmark/include"; elif [ -d /usr/local/opt/google-benchmark/include ]; then echo "-I/usr/local/opt/google-benchmark/include"; fi`
 BREW_BENCH_LIB := `pkg-config --libs benchmark 2>/dev/null || if [ -d /opt/homebrew/opt/google-benchmark/lib ]; then echo "-L/opt/homebrew/opt/google-benchmark/lib -lbenchmark -pthread"; else echo "-lbenchmark -pthread"; fi`
-BENCH_CFLAGS := "-O3 -DNDEBUG -Wall -Wextra -Wswitch -std=" + C_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
-BENCH_FLAGS := "-O3 -DNDEBUG -std=" + CPP_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/bootlib " + BREW_BENCH_INC
+BENCH_CFLAGS := "-O3 -DNDEBUG -Wall -Wextra -Wswitch -Werror -std=" + C_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+BENCH_FLAGS := "-O3 -DNDEBUG -Wall -Wextra -Werror -std=" + CPP_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/bootlib " + BREW_BENCH_INC
 BENCH_LIBS := BREW_BENCH_LIB
 
 # ==============================================================================
@@ -54,7 +54,7 @@ mkdir-bin:
 # Compile munit object
 [private]
 @munit-obj: mkdir-bin
-    {{ CC }} {{ CFLAGS }} -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
+    {{ CC }} {{ CFLAGS }} -Wno-error -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
 
 # Compile src objects
 [private]
@@ -118,7 +118,7 @@ leaks: test-build
 # Measure line coverage using gcov / llvm-cov
 coverage: mkdir-bin
     @rm -f {{ BIN_DIR }}/*.gcda {{ BIN_DIR }}/*.gcno
-    {{ CC }} {{ CFLAGS }} -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
+    {{ CC }} {{ CFLAGS }} -Wno-error -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
     {{ CC }} {{ COV_FLAGS }} -include bootlib.h -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bootlib.o
 
     @set -e; for f in $(find src -name '*.c' ! -name 'main.c'); do \
@@ -223,6 +223,11 @@ format-py:
 lint-docs:
     uv run python scripts/lint_docstrings.py {{ DOC_LINT_DIRS }}
 
+# Check C sources and tests for compiler warnings with -Werror (fast syntax-only pass)
+lint-c-warnings:
+    {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -fsyntax-only $(find src -name '*.c')
+    {{ CC }} {{ CFLAGS }} -include bootlib.h -fsyntax-only $(find tests -name '*.c')
+
 # Run static analysis on C source files using clang-tidy
 lint-c:
     clang-tidy $(find src -name '*.c') -- -std={{ C_STD }} -Iinclude {{ SRC_INCS }} -Ivendor/munit -Ivendor/bootlib -include bootlib.h
@@ -296,8 +301,8 @@ cpython-view file start="1" end="80":
 cpython-search query file="tuple":
     uv run python scripts/cpython_explorer.py search "{{ query }}" --file "{{ file }}"
 
-# Run static analysis and formatting checks (clang-tidy, docstrings, headers, roadmap, resources, Python, Markdown, and justfile)
-lint: lint-c lint-docs lint-header-dag lint-headers-standalone lint-roadmap lint-resources lint-py lint-md format-just-check
+# Run static analysis and formatting checks (compiler warnings, clang-tidy, docstrings, headers, roadmap, resources, Python, Markdown, and justfile)
+lint: lint-c-warnings lint-c lint-docs lint-header-dag lint-headers-standalone lint-roadmap lint-resources lint-py lint-md format-just-check
 
 # Install development dependencies via Homebrew Brewfile (macOS)
 install-deps:

@@ -124,3 +124,11 @@
         language = "system"
         pass_filenames = false
         files = '^(src/.*\.h|include/.*\.h)$'
+
+    [[repos.hooks]]
+        id = "lint-c-warnings"
+        name = "lint c compiler warnings"
+        entry = "just lint-c-warnings"
+        language = "system"
+        pass_filenames = false
+        files = '\.(c|h)$'
