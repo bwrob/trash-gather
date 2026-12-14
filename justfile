@@ -166,11 +166,11 @@ format: format-c format-py format-md format-toml format-just
 
 # Format all C/C++ source and header files using clang-format
 format-c:
-    find src tests bench -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format -i
+    find src tests bench vendor/bootlib -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format -i
 
 # Check C/C++ formatting without modifying files
 format-c-check:
-    find src tests bench -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format --dry-run --Werror
+    find src tests bench vendor/bootlib -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format --dry-run --Werror
 
 # Format Markdown documentation and skills with rumdl
 format-md:
