@@ -424,6 +424,7 @@ void *boot_realloc(
     g_last_realloc_size = size;
     g_realloc_count++;
 
+    uintptr_t old_addr = (uintptr_t)ptr;
     size_t old_size = 0;
     if (ptr != NULL)
     {
@@ -433,9 +434,9 @@ void *boot_realloc(
     void *new_ptr = realloc(ptr, size);
     if (new_ptr != NULL)
     {
-        if (ptr != NULL && new_ptr != ptr)
+        if (old_addr != 0 && (uintptr_t)new_ptr != old_addr)
         {
-            track_free(ptr);
+            track_free((void *)old_addr);
         }
         track_add(new_ptr, size, file, line);
         if (size > old_size && old_size > 0)
