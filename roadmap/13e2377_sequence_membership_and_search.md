@@ -45,6 +45,7 @@ ______
    2. **Non-Mutating Inspection Invariant**: Searching is strictly read-only. Pointer traversal must never increment, decrement, or modify reference counts, flags, or data slots of either the sequence or the target.
    3. **Safe Sentinel Return Invariant**: When an item is not found, `seq_index` returns `-1` without raising memory traps or reading beyond sequence bounds.
    4. **Bounds Invariant**: Traversal strictly terminates at index `count - 1` (or `length - 1`), guarding against reads into uninitialized capacity slots.
+
 3. **Architectural Trade-offs**:
    1. Linear $O(N)$ scanning incurs zero auxiliary memory overhead and optimal CPU cache locality across contiguous pointer arrays, making it faster than hashing for small sequence sizes.
 

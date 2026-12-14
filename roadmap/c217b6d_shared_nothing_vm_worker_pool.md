@@ -67,6 +67,7 @@ ______
    2. **Zero-Contention Computation Invariant**: Mutex contention is strictly confined to pulling tasks from `task_queue_t`. All object allocation, frame tracking, and GC cycles occur with zero lock acquisition.
    3. **Sequential Join Invariant**: `vm_pool_shutdown()` must first close the queue, then sequentially join every worker thread via `pthread_join()`, guaranteeing that no worker thread is actively executing or touching memory when `vm_pool_free()` tears down the pool.
    4. **Clean Root Reset Invariant**: Between successive tasks, a worker thread must clear or pop any frame roots it pushed, preventing task-leaked root references from pinning memory into subsequent task iterations.
+
 3. **Architectural Trade-offs**:
    1. Maintaining $N$ persistent VM instances consumes more baseline memory than spawning ephemeral threads, but eliminates the substantial kernel syscall and initialization overhead of thread creation on every task dispatch.
 

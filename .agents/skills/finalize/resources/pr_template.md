@@ -15,13 +15,13 @@ ______
 - **Runtime Mechanics & Ownership:** <Detail parameter ownership (borrowed vs. owned), reference count increments, and allocation failure rollbacks>
 
 ### Verification & Quality Gates
-- [x] **Compiler Verification:** Clean build with zero warnings under ISO C17 (`-std=c17 -Wall -Wextra`) (`just build`)
+- [x] **Compiler Verification:** Clean build with zero warnings under ISO C17 (`-std=c17 -Wall -Wextra -Wswitch -Wpedantic -Wshadow -Wstrict-prototypes`) (`just build`)
 - [x] **Unit & Leak Tests:** Full test suite passes cleanly with zero memory leaks via `assert(boot_all_freed())` (`just test`)
 - [x] **100.00% Line Coverage:** Every line and defensive error guard in `src/` verified via adversarial probes (`just coverage`)
 - [x] **Sanitizer Clean:** Zero issues detected under AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan)
-- [x] **Code Quality & Linters:** Passes `clang-tidy`, Doxygen docstring checks, and all pre-commit hooks (`just check`)
+- [x] **Code Quality & Linters:** Passes `clang-tidy`, Doxygen docstring checks, and all prek hooks (`just check`)
 
-### Educational Lesson & Roadmap
+### Educational Lesson & Roadmap *(milestone PRs; omit for standalone tooling/infra PRs)*
 - Extracted [Lesson NN: <Topic Title>](lessons/NN_<slug>.md)
 - Roadmap milestone status updated to `✅ Completed` in [`roadmap/README.md`](roadmap/README.md)
 ```

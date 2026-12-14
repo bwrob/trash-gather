@@ -10,6 +10,7 @@ ______
 ### The POSIX Darwin `stack_t` Collision
 
 - **The Pitfall:** Renaming types to concise generic names (e.g., `stack_t`, `list_t`, `node_t`) frequently breaks on Unix-like operating systems.
+
 - **The Mechanism:** On POSIX / macOS Darwin systems, `<signal.h>` (often pulled in transitively by `<stdlib.h>` or test frameworks) defines:
 
   ```c
@@ -93,7 +94,9 @@ During total runtime shutdown, all remaining objects are unconditionally doomed.
 When the cycle collector sweeps unreachable (unmarked) objects:
 
 - **If a child is unmarked (dead):** The child is part of the dead cycle being collected in this same sweep. Cascading a decref to it is redundant and triggers use-after-free if the child was already visited.
+
 - **If a child is marked (live):** The child is rooted in an active call stack. Because the dead container is being destroyed, the container **must** release its reference to the surviving child (`object_refcount_dec(live_child)`).
+
 - **The Invariant:**
 
   ```c

@@ -14,20 +14,6 @@ The goal of adversarial testing is not merely to confirm happy paths, but to act
 
 ______
 
-## 🤝 Symbiosis with the `c-expert` Skill
-
-Adversarial testing does not operate in a vacuum. Every test pattern in this skill is derived directly from the systems principles, memory invariants, and language standard rules defined in the **`c-expert`** skill (\[.agents/skills/c-expert/SKILL.md\](file:///Users/bwrob/dev/trash-gather/.agents/skills/c-expert/SKILL.md)):
-
-1. **State Ownership & Contracts (`c-expert` §1)**: Tests must explicitly probe caller vs. container ownership (borrowed vs. owned, transferred vs. retained references).
-1. **Multi-Stage Allocation Rollback (`c-expert` §1 & §3)**: The unwinding logic required by `c-expert` on multi-step allocations must be systematically stressed via `boot_set_fail_alloc_after()` and component mismatch probes.
-1. **Flexible Array Member Layouts (`c-expert` §3.1)**: Verify exact allocation arithmetic ($\\text{sizeof}(T) + N \\times \\text{sizeof}(\\text{elem})$), boundary accesses, and contiguous memory safety.
-1. **Dual GC Lifecycle Balance (`c-expert` §3.2)**: Validate the division of labor between immediate reference counting and cyclic mark-and-sweep sweeps.
-1. **Undefined Behavior Defenses (`c-expert` §3.3)**: Actively stimulate guards against integer overflow, dangling pointers, double frees, and NULL dereferences.
-
-Whenever designing tests, review the corresponding domain section in `c-expert` to identify every memory invariant and formulate tests that attempt to violate it.
-
-______
-
 ## 🎯 Core Principles
 
 1. **Be Adversarial**: Assume every pointer can be `NULL`, every allocation can fail, and every container can form an arbitrary reference cycle.
@@ -42,9 +28,9 @@ ______
 
 ### 1. Pointer & Boundary Safety
 
-- **NULL Handles**: Pass `NULL` to API functions (`object_refcount_inc(NULL)`, `object_refcount_dec(NULL)`, `array_set(NULL, 0, val)`, `array_get(NULL, 0)`, `add(NULL, NULL)`). Functions must safely return default/null values or error codes without segmentation faults.
-- **Sparse Containers (NULL Slots)**: Construct arrays where only some slots are populated and others remain `NULL`. Verify that iteration, tracing, decref, and sweeping handle `NULL` without dereferencing invalid memory.
-- **Out-of-Bounds Access**: Attempt reading and writing past array bounds (`array_set(arr, arr->size + 5, val)`, `array_get(arr, 999)`).
+- **NULL Handles**: Pass `NULL` to API functions (`object_refcount_inc(NULL)`, `object_refcount_dec(NULL)`, `list_set(NULL, 0, val)`, `list_get(NULL, 0)`, `object_add(NULL, NULL)`). Functions must safely return default/null values or error codes without segmentation faults.
+- **Sparse Containers (NULL Slots)**: Construct lists where only some slots are populated and others remain `NULL`. Verify that iteration, tracing, decref, and sweeping handle `NULL` without dereferencing invalid memory.
+- **Out-of-Bounds Access**: Attempt reading and writing past list bounds (`list_set(list, list_length(list) + 5, val)`, `list_get(list, 999)`).
 
 ### 2. Allocation Failure Simulation (`bootlib`)
 
@@ -91,16 +77,3 @@ When creating a new test file in `tests/` (e.g. `tests/test_<module>.c`), use th
   - Lifecycle reference count parity probes (`object_refcount_dec` followed by `assert(boot_all_freed())`).
   - Allocation failure injection loop with `boot_set_fail_alloc_after()`.
   - Munit test array registration (`MunitTest example_tests[]`).
-
-______
-
-## 🛠️ Test Execution & Tooling Workflow
-
-Use `just` commands to build, run, and filter tests:
-
-| Command                      | Purpose                                                              |
-| :--------------------------- | :------------------------------------------------------------------- |
-| `just test`                  | Run the full test suite with ASan and UBSan                          |
-| `just test-filter <pattern>` | Run only tests matching a name pattern (e.g. `just test-filter gc_`) |
-| `just format`                | Automatically format test files according to `.clang-format`         |
-| `just check`                 | Verify all pre-commit hooks pass across the repository               |

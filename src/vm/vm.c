@@ -368,6 +368,7 @@ void vm_untrack_object(
         vm->objects->data[obj->tracker_id] = NULL;
     }
 }
+
 object_t *vm_get_empty_tuple()
 {
     vm_t *vm = vm_get_current();
@@ -376,7 +377,8 @@ object_t *vm_get_empty_tuple()
         return NULL;
     }
     return vm->immortals.empty_tuple;
-};
+}
+
 object_t *vm_get_none()
 {
     vm_t *vm = vm_get_current();
@@ -385,4 +387,4 @@ object_t *vm_get_none()
         return NULL;
     }
     return vm->immortals.none;
-};
+}

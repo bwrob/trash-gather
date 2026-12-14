@@ -20,7 +20,7 @@ Activate this skill and create/update a lesson when:
 
 1. **Milestone / MR Finalization**: Preparing to open, merge, or conclude a pull request or milestone branch.
 1. **Subtle Bug Diagnosis**: Resolving tricky runtime failures (e.g., ASan `heap-use-after-free`, double frees, uncollected cyclic leaks).
-1. **Architectural Pivots**: Transitioning runtime paradigms (e.g., pure Mark-and-Sweep $\\rightarrow$ Hybrid Reference Counting, explicit VM arguments $\\rightarrow$ global singleton).
+1. **Architectural Pivots**: Transitioning runtime paradigms (e.g., pure Mark-and-Sweep $\rightarrow$ Hybrid Reference Counting, explicit VM arguments $\rightarrow$ global singleton).
 1. **Systems & OS Discoveries**: Uncovering C compiler quirks, POSIX collisions, or tooling breakthroughs.
 
 ______
@@ -50,16 +50,7 @@ ______
 
 ## 📝 Lesson Structure & Template
 
-Every lesson must strictly follow the schema and sections defined in the external template:
-
-- **Template Path**: [resources/template.md](./resources/template.md)
-- **Mandatory Sections**:
-  1. `## 1. System Engineering & Core Concepts`
-  1. `## 2. Pitfalls, Failure Modes & Diagnosis`
-  1. `## 3. Architectural Solutions & Mental Models`
-  1. `## 4. Hardware & Silicon Mechanics (What the Machine Did)`
-  1. `## 5. Tooling Insights & Workflow Takeaways`
-  1. `## 6. Recommended Reading & Literature References`
+Every lesson must follow the 6-section schema defined in [resources/template.md](./resources/template.md).
 
 ______
 
@@ -70,12 +61,8 @@ When synthesizing a lesson, grounding engineering concepts in canonical systems 
 1. **Query Local Literature RAG**:
    - Use the `search_literature` MCP tool or terminal command `just rag-search "<concept>"` (optionally `--book <slug>`) to retrieve verbatim definitions, algorithms, and discussions from the local corpus (`resources/` indexed in LanceDB `.rag_db/`).
    - Use `get_book_toc("<slug>")` and `get_book_page("<slug>", <page>)` to inspect context and exact page numbers.
-2. **Canonical Literature Mapping**:
-   - **Garbage Collection & Memory Management**: *The Garbage Collection Handbook* (Jones, Hosking & Moss) and *Crafting Interpreters* (Nystrom).
-   - **C Memory Layout & Pointers**: *Pointers on C* (Reek) and *Effective C* (Seacord).
-   - **C Standards & Language Invariants**: *Modern C* (Gustedt).
-   - **Hardware Systems, Caches & Virtual Memory**: *Computer Systems: A Programmer's Perspective* (Bryant & O'Hallaron).
-   - **UNIX Runtime & System Programming**: *Advanced Programming in the UNIX Environment* (Stevens & Rago).
+2. **Discover Tracked Literature Dynamically**:
+   - Query `list_literature_books` (MCP) or inspect [`resources/references.bib`](../../../resources/references.bib) to see all currently indexed textbooks and papers rather than relying on a static list.
 3. **Mandatory Citations in Section 6**:
    - Every lesson must include relative markdown links pointing directly into `../resources/<filename>` with exact section titles and page numbers (e.g. `[Richard Jones et al. — *The Garbage Collection Handbook* (CRC Press, 2023)](../resources/jones_2023_garbage_collection_handbook.pdf): Chapter 2, §2.2, pp. 59–60`).
 
@@ -91,5 +78,5 @@ Before finalizing a lesson, verify that it meets these standards:
 - [ ] **Explains the "Why"**: Compares architectural alternatives and explains the performance/safety trade-offs.
 - [ ] **Hardware Intuition**: Documents the underlying physical machine mechanics (cache lines, CPU word alignment, branch predictor, or virtual memory paging).
 - [ ] **Literature RAG Grounding**: Actively queries the local RAG store (`just rag-search` or `search_literature`) to anchor concepts to canonical literature. Section 6 contains verified links to `resources/` with exact chapters and page ranges.
-- [ ] **New External References**: If introducing a new textbook or paper not currently in `resources/`, download it using `libgen-resource` (`uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py download "<Title>"`), register it in `resources/references.bib`, and index it via `just rag-index`.
-- [ ] **Formatting**: Markdown is clean and formatted compliant with pre-commit checks (`just check`).
+- [ ] **New External References**: If introducing a new textbook or paper not currently in `resources/references.bib`, fetch it via [`libgen-resource`](../libgen-resource/SKILL.md) (`just libgen-download "<Title>"`), verify `resources/references.bib`, and index it via `just rag-index`.
+- [ ] **Formatting**: Markdown is clean and formatted compliant with prek checks (`just check`).

@@ -5,7 +5,7 @@ Milestone Scaffolding Utility.
 Automates the creation of new roadmap milestones by:
 1. Validating the milestone slug.
 2. Computing the deterministic 7-character sha256 hash ID.
-3. Instantiating the 5-section template from resources/template.md.
+3. Instantiating the 6-section template from resources/template.md.
 4. Outputting clear instructions for integrating into the Mermaid DAG.
 """
 

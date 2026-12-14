@@ -190,6 +190,7 @@ ______
 
 2. **Verified Fault Injection**:
    Using `boot_fail_alloc_triggered()`, every allocation failure test verifies that `bootlib` actually intercepted and rejected an allocation, preventing silent false-positive tests.
+
 3. **Persistent OOM Simulation**:
    `boot_set_fail_alloc_repeat(0, -1)` enables simulating total heap exhaustion, proving that constructors unwind safely when *every* allocation attempt fails.
 

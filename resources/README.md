@@ -80,7 +80,7 @@ resources/<author_surname>_<year>_<short_title_slug>.<ext>
 
 ### Parity Verification
 
-Bidirectional consistency is enforced by the CI pipeline and pre-commit hooks via `just lint-resources`:
+Bidirectional consistency is enforced by the CI pipeline and `prek` hooks via `just lint-resources`:
 
 - Every physical file on disk must have a valid BibTeX entry in `references.bib`.
 - Every `file = {resources/...}` path in `references.bib` must exist physically on disk.

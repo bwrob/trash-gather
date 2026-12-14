@@ -1,0 +1,126 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+[[repos]]
+    repo = "builtin"
+    hooks = [
+        { id = "trailing-whitespace" },
+        { id = "end-of-file-fixer" },
+        { id = "check-yaml" },
+        { id = "check-toml" },
+        { id = "check-added-large-files", exclude = "^resources/" },
+    ]
+
+[[repos]]
+    repo = "local"
+
+    [[repos.hooks]]
+        id = "ruff-check"
+        name = "ruff check"
+        entry = "uv run ruff check --fix"
+        language = "system"
+        types_or = ["python", "pyi"]
+
+    [[repos.hooks]]
+        id = "ruff-format"
+        name = "ruff format"
+        entry = "uv run ruff format"
+        language = "system"
+        types_or = ["python", "pyi"]
+
+    [[repos.hooks]]
+        id = "pyrefly"
+        name = "pyrefly"
+        entry = "uv run pyrefly check scripts/"
+        language = "system"
+        pass_filenames = false
+        files = '^scripts/.*\.py$'
+
+    [[repos.hooks]]
+        id = "complexipy"
+        name = "complexipy"
+        entry = "uv run complexipy"
+        language = "system"
+        pass_filenames = false
+        files = '^scripts/.*\.py$'
+
+    [[repos.hooks]]
+        id = "clang-format"
+        name = "clang-format"
+        entry = "just format-c-check"
+        language = "system"
+        pass_filenames = false
+        files = '\.(c|h|cpp)$'
+
+    [[repos.hooks]]
+        id = "rumdl-fmt"
+        name = "rumdl fmt"
+        entry = "uv run rumdl fmt --check"
+        language = "system"
+        pass_filenames = false
+        files = '\.md$'
+
+    [[repos.hooks]]
+        id = "rumdl-check"
+        name = "rumdl check"
+        entry = "uv run rumdl check"
+        language = "system"
+        pass_filenames = false
+        files = '\.md$'
+
+    [[repos.hooks]]
+        id = "taplo"
+        name = "taplo format"
+        entry = "taplo format --check"
+        language = "system"
+        pass_filenames = false
+        files = '\.toml$'
+
+    [[repos.hooks]]
+        id = "just-fmt"
+        name = "just format"
+        entry = "just format-just-check"
+        language = "system"
+        pass_filenames = false
+        files = "^justfile$"
+
+    [[repos.hooks]]
+        id = "lint-docs"
+        name = "lint docstrings"
+        entry = "just lint-docs"
+        language = "system"
+        pass_filenames = false
+        files = '\.(c|h|cpp)$'
+
+    [[repos.hooks]]
+        id = "lint-roadmap"
+        name = "lint roadmap & dag"
+        entry = "just lint-roadmap"
+        language = "system"
+        pass_filenames = false
+        files = '^(roadmap/.*|README\.md)$'
+
+    [[repos.hooks]]
+        id = "lint-resources"
+        name = "lint resources parity"
+        entry = "just lint-resources"
+        language = "system"
+        pass_filenames = false
+        files = "^resources/.*"
+
+    [[repos.hooks]]
+        id = "lint-header-dag"
+        name = "lint header dag"
+        entry = "just lint-header-dag"
+        language = "system"
+        pass_filenames = false
+        files = '^(src/.*\.h|include/.*\.h|docs/header_dag\.mmd|README\.md)$'
+
+    [[repos.hooks]]
+        id = "lint-headers-standalone"
+        name = "lint headers standalone"
+        entry = "just lint-headers-standalone"
+        language = "system"
+        pass_filenames = false
+        files = '^(src/.*\.h|include/.*\.h)$'

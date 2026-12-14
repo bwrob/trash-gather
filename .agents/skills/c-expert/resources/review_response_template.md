@@ -1,50 +1,29 @@
 # Socratic Code Review Response Template (`.agents/skills/c-expert/resources/review_response_template.md`)
 
-This template defines the structured feedback format used during Post-Green Retrospectives and C Systems Code Reviews.
+Structured feedback format for Post-Green Retrospectives and C Systems Code Reviews. Keep clean phases compact; expand only phases with real findings, trade-offs, or Socratic inquiries.
 
 ______
 
 ```markdown
 # 🔍 C Systems Code Review & Socratic Retrospective
 
-## Overview & Operational Contract
-- **Target Files Audited**: `src/<file>.c`, `src/<header>.h`
-- **Verification Status**: 100% test pass rate, 100.00% line coverage, ASan/UBSan clean, `assert(boot_all_freed())` satisfied.
+- **Audited Files**: `src/<file>.c`, `src/<header>.h`
+- **Verification**: `just test` pass, 100.00% line coverage, ASan/UBSan clean, `boot_all_freed()`.
 
-______________________________________________________________________
+## Phase Summary
 
-### Phase 1: Pointer Ownership & Lifetime Contracts
-- **Ownership State**: <Analyze whether returned/passed pointers have unambiguous borrowed vs. owned semantics.>
-- **Reference Count Symmetry**: <Audit object_refcount_inc and object_refcount_dec balance across all execution branches.>
-- **Inductive Step ($\mathcal{I}_k \implies \mathcal{I}_{k+1}$)**: <Confirm mutations preserve ownership balance, pointer validity, and reachability.>
-- **Socratic Observation / Inquiry**: <If an improvement exists, pose a probing first-principles question.>
+- [x] **1. Ownership & Lifetimes**: <Pass / Finding>
+- [x] **2. Allocation Sizing & Rollback**: <Pass / Finding>
+- [x] **3. GC Tracing & Teardown**: <Pass / Finding>
+- [x] **4. ISO C17 Portability**: <Pass / Finding>
+- [x] **5. Maintainability & Const-Correctness**: <Pass / Finding>
 
-______________________________________________________________________
+## Findings & Socratic Inquiries
 
-### Phase 2: Allocation Sizing & Failure Recovery
-- **Base Invariant ($\mathcal{I}_0$)**: <Verify slots are zero-initialized to NULL upon allocation.>
-- **Allocation Arithmetic**: <Audit sizeof calculations (e.g. sizeof(T) + N * sizeof(elem)) and overflow guards.>
-- **Rollback Invariant ($\mathcal{I}_{\text{rollback}}$)**: <Verify multi-stage allocations cleanly unwind all prior steps upon failure.>
-- **Socratic Observation / Inquiry**: <If an improvement exists, pose a probing first-principles question.>
+*(Include only phases with actionable observations, architectural trade-offs, or probing questions. Omit clean phases.)*
 
-______________________________________________________________________
-
-### Phase 3: Runtime & GC Lifecycle Synchronization
-- **Tracing Completeness**: <Confirm trace_blacken_object visits every pointer slot in new variants.>
-- **Teardown Ordering**: <Verify object_free_payload releases heap buffers before outer header deallocation.>
-- **Root Safety**: <Verify objects are tracked/rooted before any subsequent allocation that could trigger GC.>
-
-______________________________________________________________________
-
-### Phase 4: Standards & Portability Compliance
-- **ISO C17 Adherence**: <Verify strict portability across GCC, Clang, and MSVC without GNU extensions.>
-- **Conscious Post-C99 Features**: <Document and justify any anonymous structs/unions or _Static_assert usage.>
-- **Prohibited Constructs**: <Confirm absence of Variable-Length Arrays (VLAs) or undefined type punning.>
-
-______________________________________________________________________
-
-### Phase 5: Maintainability, Idiomatic C & Verification
-- **DRY & Boilerplate**: <Identify opportunities to eliminate redundant guards or simplify state machines.>
-- **Const-Correctness**: <Verify inspection-only pointers are const-qualified.>
-- **Doxygen Documentation**: <Audit @brief, @param, and @return tags across public APIs.>
+### <Phase Name>: <Concise Issue Title>
+- **Location**: `[src/<file>.c:<line>](file:///.../src/<file>.c#<line>)`
+- **Invariant / Risk**: <What breaks under failure, aliasing, or GC tracing.>
+- **Socratic Inquiry**: <Probing first-principles question guiding the developer to the fix without handing over C code.>
 ```

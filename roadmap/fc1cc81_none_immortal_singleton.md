@@ -19,6 +19,7 @@ ______
 
 1. **Memory Layout & Pointer Graph**:
    - New object kind: `NONE` added to `object_kind_t`.
+
    - Global singleton instance housed in `vm_t`:
 
      ```c

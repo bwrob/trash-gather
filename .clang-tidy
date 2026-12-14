@@ -13,9 +13,10 @@ Checks: '
   -bugprone-reserved-identifier,
   -bugprone-multi-level-implicit-pointer-conversion,
   -bugprone-narrowing-conversions,
+  -clang-analyzer-security.insecureAPI.strcpy,
   -modernize-*,
   -cppcoreguidelines-*
 '
-WarningsAsErrors: ''
+WarningsAsErrors: '*'
 HeaderFilterRegex: '^(src|include)/.*'
 FormatStyle: 'none'

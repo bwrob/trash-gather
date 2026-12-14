@@ -60,6 +60,7 @@ ______
    2. **Zero-Lock VM Execution**: Because each thread owns a distinct `vm_t` instance, allocation, stack pushing, frame tracking, and garbage collection (`vm_collect_garbage()`) operate concurrently without holding any global runtime locks.
    3. **Trampoline Lifecycle Invariant**: The worker trampoline guarantees that `vm_new()` is invoked prior to executing `worker_fn`, and `vm_free()` is unconditionally called upon return before the thread terminates.
    4. **Single-Join Ownership Invariant**: Every successfully spawned `vm_thread_t` must be joined exactly once by the coordinator thread via `vm_thread_join()` to reclaim OS thread resources and free the wrapper struct.
+
 3. **Architectural Trade-offs**:
    1. Using `_Thread_local` provides fast, lock-free access to the current thread's VM at the cost of requiring explicit serialization or value marshaling whenever data must cross thread boundaries.
 

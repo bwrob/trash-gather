@@ -10,14 +10,14 @@ description: >-
 
 This skill defines the methodology, workload profiles, and best practices for creating, maintaining, and analyzing microbenchmarks in `trash-gather` using Google Benchmark.
 
-As an AI agent, you are explicitly authorized to create and maintain benchmarks in `bench/` (Role 3 in `AGENTS.md`) to provide empirical data on architectural trade-offs.
+As an AI agent, you are explicitly authorized to create and maintain benchmarks in `bench/` to provide empirical data on architectural trade-offs.
 
 ______
 
 ## 🎯 Core Objectives
 
 1. **Quantify Trade-offs**: Measure allocation throughput, GC pause durations, memory fragmentation, and graph traversal overhead.
-1. **Isolate Measurements**: Use `state.PauseTiming()` and `state.ResumeTiming()` to ensure setup/teardown costs do not pollute the measured operation.
+1. **Isolate Measurements Carefully**: Avoid calling `state.PauseTiming()` and `state.ResumeTiming()` inside sub-microsecond inner loops (each pause/resume pair adds hundreds of nanoseconds of timer overhead in Google Benchmark). Batch $N$ operations per iteration or reserve pause/resume strictly for coarse per-iteration setup/teardown (such as pre-allocating a full heap before measuring a single `vm_collect_garbage()` sweep).
 1. **Realistic Workloads**: Design benchmarks reflecting real-world access patterns (transient churn, deep trees, cyclic clusters, varying retention ratios).
 1. **Zero Compiler Tricks**: Prevent dead-code elimination using `benchmark::DoNotOptimize`.
 
@@ -34,7 +34,7 @@ Benchmark suites must follow the standard Google Benchmark structure defined in 
 - **Template Path**: [resources/benchmark_template.cpp](./resources/benchmark_template.cpp)
 - **Key Constraints**:
   - Encapsulate C headers within `extern "C" { ... }`.
-  - Use `state.PauseTiming()` and `state.ResumeTiming()` to isolate setup (`vm_new()`) and teardown (`vm_free()`) from measured operations.
+  - Batch $N$ operations per iteration for fast ops, or reserve `state.PauseTiming()` / `state.ResumeTiming()` strictly for coarse per-iteration setup (`vm_new()`) and teardown (`vm_free()`).
   - Register benchmarks using the `BENCHMARK(...)` macro and conclude with `BENCHMARK_MAIN()`.
 
 ______
@@ -46,7 +46,7 @@ When benchmarking the runtime or evaluating new data structures, implement acros
 ### 1. Pure Allocation Throughput
 
 - **Goal**: Measures raw object creation and allocator speed without garbage collection pauses.
-- **Pattern**: Allocate $N$ objects in a tight loop (`integer_new`, `new_array`, `tuple_new`).
+- **Pattern**: Allocate $N$ objects in a tight loop (`integer_new`, `list_new`, `tuple_new`).
 - **Optimization Guard**: Use `benchmark::DoNotOptimize(obj)` to prevent the compiler from optimizing away unused returned pointers.
 
 ### 2. Full Sweep (0% Retention — Pure Garbage)
@@ -57,17 +57,17 @@ When benchmarking the runtime or evaluating new data structures, implement acros
 ### 3. Partial Root Retention (e.g., 50% Live / 50% Dead)
 
 - **Goal**: Simulates standard application execution where long-lived state coexists with transient allocations.
-- **Pattern**: Allocate $N$ objects, registering every $k$-th object into active call frames (`frame_reference_object`). Measure `vm_collect_garbage()` pause time during mixed live/dead sweeps.
+- **Pattern**: Allocate $N$ objects, registering every $k$-th object into active call frames (`frame_push` / frame root registration). Measure `vm_collect_garbage()` pause time during mixed live/dead sweeps.
 
 ### 4. Deep Graph Traversal (Stack Depth & Cache Locality)
 
 - **Goal**: Measures pointer traversal overhead and CPU L1/L2 cache locality during tracing.
-- **Pattern**: Construct deep linear or binary hierarchies (e.g., 500-level deep `vector3` or linked lists). Measure trace duration from root to leaf.
+- **Pattern**: Construct deep linear or binary hierarchies (e.g., 500-level deep nested `tuple` or `list` chains). Measure trace duration from root to leaf.
 
 ### 5. Cyclic Cluster Reclamation (Hybrid GC Specific)
 
 - **Goal**: Quantifies cycle collector pause latency when resolving isolated multi-node cyclic meshes vs. linear objects.
-- **Pattern**: Construct rings of arrays ($A \\rightarrow B \\rightarrow C \\rightarrow A$) unrooted, measure cycle detection and sweep latency.
+- **Pattern**: Construct rings of lists ($A \rightarrow B \rightarrow C \rightarrow A$) unrooted, measure cycle detection and sweep latency.
 
 ______
 
@@ -90,5 +90,5 @@ ______
 When reporting benchmark comparisons to the user:
 
 - **Baseline vs. Candidate**: Always compare before/after numbers side-by-side.
-- **Identify the Bottleneck**: Distinguish allocator latency (`malloc`/`free`) from runtime pointer traversal or array compaction (`stack_remove_nulls`).
+- **Identify the Bottleneck**: Distinguish allocator latency (`malloc`/`free`) from runtime pointer traversal or tracker compaction.
 - **Empirical Guidance**: Use benchmark data to guide architectural decisions (e.g., proving whether untracking primitive types significantly accelerates GC pause times).

@@ -35,7 +35,7 @@ flowchart TD
 - **Immediate Reference Counting**: Fast, deterministic deallocation for acyclic objects.
 - **Mark-and-Sweep Cycle Collector**: Periodic detection and reclamation of cyclic pointer graphs.
 - **Zero-Leak Guarantee**: Enforced across every test with AddressSanitizer (ASan), UndefinedBehaviorSanitizer (UBSan), and `bootlib` heap tracking.
-- **Modern Tooling from Day One**: Automated linting (`clang-tidy`, `ruff`, `pyrefly`), strict formatting (`clang-format`, `rumdl`), and pre-commit checks.
+- **Modern Tooling from Day One**: Automated linting (`clang-tidy`, `ruff`, `pyrefly`), strict formatting (`clang-format`, `rumdl`), and `prek` hook checks.
 
 ## 🚀 Quickstart
 

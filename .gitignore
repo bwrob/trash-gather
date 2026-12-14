@@ -63,9 +63,12 @@ compile_commands.json
 
 # Python & Tooling
 .venv/
+.venv-*/
 __pycache__/
 *.py[cod]
 .ruff_cache/
+.rumdl_cache/
+.complexipy_cache/
 .pyrefly/
 .DS_Store
 .temp/
