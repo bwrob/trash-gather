@@ -58,11 +58,15 @@ void vm_untrack_object(
     object_t *obj
 );
 
-frame_t *vm_new_frame();
+frame_t *vm_new_frame(
+    void
+);
 void vm_frame_push(
     frame_t *frame
 );
-frame_t *vm_frame_pop();
+frame_t *vm_frame_pop(
+    void
+);
 
 void frame_free(
     frame_t *frame

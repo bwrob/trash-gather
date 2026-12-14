@@ -301,7 +301,9 @@ void vm_frame_push(
     stack_push(vm->frames, frame);
 }
 
-frame_t *vm_frame_pop()
+frame_t *vm_frame_pop(
+    void
+)
 {
     vm_t *vm = vm_get_current();
     if (vm == NULL)
@@ -368,7 +370,10 @@ void vm_untrack_object(
         vm->objects->data[obj->tracker_id] = NULL;
     }
 }
-object_t *vm_get_empty_tuple()
+
+object_t *vm_get_empty_tuple(
+    void
+)
 {
     vm_t *vm = vm_get_current();
     if (vm == NULL)
@@ -376,8 +381,11 @@ object_t *vm_get_empty_tuple()
         return NULL;
     }
     return vm->immortals.empty_tuple;
-};
-object_t *vm_get_none()
+}
+
+object_t *vm_get_none(
+    void
+)
 {
     vm_t *vm = vm_get_current();
     if (vm == NULL)
@@ -385,4 +393,4 @@ object_t *vm_get_none()
         return NULL;
     }
     return vm->immortals.none;
-};
+}

@@ -24,18 +24,7 @@ ______
 
 ## 2. Essential LLDB Commands for C Runtimes
 
-### 2.1 Navigation & Execution Flow
-
-| Command      | Shorthand | Description                                      |
-| :----------- | :-------- | :----------------------------------------------- |
-| `run [args]` | `r`       | Start execution from the beginning.              |
-| `continue`   | `c`       | Continue running until next breakpoint or crash. |
-| `next`       | `n`       | Step over next source line.                      |
-| `step`       | `s`       | Step into function call.                         |
-| `finish`     | `fin`     | Step out of current function to the caller.      |
-| `kill`       | `k`       | Terminate running process.                       |
-
-### 2.2 Breakpoints & Conditional Traps
+### 2.1 Breakpoints & Conditional Traps
 
 ```bash
 # Break at function entry
@@ -44,10 +33,10 @@ ______
 (lldb) b gc_sweep
 
 # Break at specific file and line
-(lldb) b src/vm.c:142
+(lldb) b src/vm/vm.c:142
 
 # Conditional breakpoint (break only when condition holds)
-(lldb) b src/vm.c:142 -c 'size > 1024'
+(lldb) b src/vm/vm.c:142 -c 'size > 1024'
 (lldb) b vm_alloc -c 'g_boot_fail_alloc_after == 0'
 
 # List and delete breakpoints
@@ -55,7 +44,7 @@ ______
 (lldb) breakpoint delete 1
 ```
 
-### 2.3 Variable Inspection & Struct Printing
+### 2.2 Variable Inspection & Struct Printing
 
 ```bash
 # Print variable value
@@ -65,8 +54,8 @@ ______
 # Pretty-print specific fields of tagged union / struct
 (lldb) p obj->type
 (lldb) p obj->refcount
-(lldb) p obj->v_tuple->size
-(lldb) p obj->v_tuple->items[0]
+(lldb) p obj->data.v_tuple->size
+(lldb) p obj->data.v_tuple->elements[0]
 
 # Cast void* or raw memory to runtime type
 (lldb) p (object_t*)ptr
@@ -79,7 +68,7 @@ ______
 (lldb) p/d (int)size            # Print signed integer in decimal
 ```
 
-### 2.4 Raw Memory Inspection (`memory read` / `x`)
+### 2.3 Raw Memory Inspection (`memory read` / `x`)
 
 When inspecting memory alignment, header bitmasks, or physical memory layouts:
 
@@ -97,7 +86,7 @@ When inspecting memory alignment, header bitmasks, or physical memory layouts:
 (lldb) memory read --size 8 --format x --count 4 ptr
 ```
 
-### 2.5 Hardware Watchpoints (Catching Memory Clobbering)
+### 2.4 Hardware Watchpoints (Catching Memory Clobbering)
 
 Watchpoints halt execution the **exact instant** a variable or memory address is modified:
 
@@ -116,7 +105,7 @@ Watchpoints halt execution the **exact instant** a variable or memory address is
 (lldb) watchpoint delete 1
 ```
 
-### 2.6 Call Stack & Frame Traversal
+### 2.5 Call Stack & Frame Traversal
 
 ```bash
 # Print full backtrace
@@ -156,7 +145,7 @@ When ASan traps an error under `just test`, run `just debug <filter>` to pinpoin
 - **Debugging Protocol**:
   1. Run under LLDB: `just debug <filter>`.
   1. When ASan traps, LLDB pauses immediately at the offending instruction.
-  1. Run `frame variable` and print container bounds: `p obj->v_tuple->size`, `p index`.
+  1. Run `frame variable` and print container bounds: `p obj->data.v_tuple->size`, `p index`.
 
 ### 3.3 Stack Overflow / Infinite Cycle Recursion
 
@@ -164,7 +153,7 @@ When ASan traps an error under `just test`, run `just debug <filter>` to pinpoin
 - **Root Cause**: Graph traversal (`trace_blacken_object`, `print_object`) encountered a cyclic reference without cycle suppression.
 - **Debugging Protocol**:
   1. Run `(lldb) bt 20` to see if the stack repeats the same 2-3 functions.
-  1. Inspect the cycle: `p obj`, `p obj->v_tuple->items[0]`.
+  1. Inspect the cycle: `p obj`, `p obj->data.v_tuple->elements[0]`.
 
 ______
 
@@ -174,5 +163,5 @@ When `assert(boot_all_freed())` fails:
 
 1. `bootlib` prints the file, line, and size of every unfreed allocation.
 1. In LLDB, set a breakpoint at that exact source line:
-   `(lldb) b src/new.c:84`
+   `(lldb) b src/vm_objects/tuple.c:84`
 1. Trace the lifecycle of the allocated pointer: where was its refcount incremented, and which teardown branch failed to release it?

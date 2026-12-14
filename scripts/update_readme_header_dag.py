@@ -10,7 +10,7 @@ generates it on-the-fly, and updates the delimited section in README.md:
 ```
 <!-- HEADER_DAG_END -->
 
-Provides a --check flag for CI / pre-commit validation.
+Provides a --check flag for CI / prek validation.
 """
 
 from __future__ import annotations

@@ -58,6 +58,7 @@ ______
    2. **Loop Predicate Invariant**: All condition variable waits (`pthread_cond_wait`) must be enclosed within a `while` loop checking the state predicate (e.g. `while (count == 0 && !is_closed)`), never an `if` condition, to guarantee safety against spurious wakeups.
    3. **Closure & Broadcast Invariant**: When `task_queue_close()` is invoked, `is_closed` is set to true and `pthread_cond_broadcast()` is called on both `not_empty` and `not_full`, ensuring no thread remains suspended indefinitely.
    4. **Destruction Safety Invariant**: `task_queue_free()` requires that the queue is closed and all waiting threads have exited before calling `pthread_mutex_destroy()` and `pthread_cond_destroy()`.
+
 3. **Architectural Trade-offs**:
    1. A contiguous circular ring buffer minimizes heap fragmentation and maximizes CPU cache locality compared to a dynamically allocated linked list of task nodes, at the trade-off of having a bounded capacity that blocks producers under high load.
 

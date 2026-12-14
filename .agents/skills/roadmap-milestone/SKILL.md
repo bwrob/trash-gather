@@ -32,7 +32,7 @@ ______
    - Assign an accurate **Difficulty Level** from `1 / 5` (entry) to `5 / 5` (expert).
    - Place the milestone into its matching difficulty tier in `roadmap/README.md`.
    - Determine its exact prerequisite foundations (what concepts and runtime invariants must exist before this goal is approachable?).
-   - Position the node in the Mermaid DAG in `roadmap/README.md` and connect both incoming and outgoing dependency edges.
+   - Position the node in the Mermaid DAG in `roadmap/README.md` and run `just update-dag` to synchronize transitively reduced dependency edges automatically.
    - Maintain a gentle learning slope, ensuring complexity advances incrementally without overwhelming jumps in abstraction.
 1. **Enumerated Progression**: Roadmaps must always use enumerated lists (`1.`, `2.`, `3.`), never unstructured bullet points. Learning systems programming requires a clear, ordered sequence of operations.
 1. **Small, Verifiable Steps**: Each milestone must be small enough to implement and verify within a single focused session.
@@ -50,78 +50,19 @@ ______
 1. **Single Source of Truth (`roadmap/README.md`)**:
    - `roadmap/README.md` is the authoritative single source of truth for the project roadmap.
    - It defines the **single unified pedagogical Directed Acyclic Graph (DAG)** organized into sequential difficulty-calibrated tiers via a Mermaid diagram (`flowchart TD`).
-   - Every milestone is cataloged with its title, persistent hash ID, status (`✅ Completed`, `🚧 In Progress`, `📋 Planned`), difficulty rating (`**Difficulty:** <1-5> / 5`), and technical focus.
+   - Every milestone is cataloged with its title, persistent hash ID, status (`✅ Completed`, `⏳ In Progress`, `📋 Planned`), difficulty rating (`**Difficulty:** <1-5> / 5`), and technical focus.
 1. **Top-Level README Linkage**:
    - The top-level `README.md` does not duplicate the milestone list; it maintains a concise roadmap summary that links directly to `roadmap/README.md`.
 1. **Automation & Quality Tooling**:
    - **Scaffolding**: Run `just new-milestone <slug> "[Title]" [difficulty]` to automatically compute the deterministic 7-character sha256 hash ID and instantiate the template in `roadmap/<hash>_<slug>.md`.
-   - **Linting**: Run `just lint-roadmap` to validate hash integrity, metadata presence (including difficulty), 5-section schema compliance, link validity, and Mermaid DAG representation. This check runs automatically in `just lint` and `just check`.
+   - **DAG Synchronization**: Run `just update-dag` to recompute transitively reduced Mermaid edges from milestone `**Prerequisites:**` lines.
+   - **Linting**: Run `just lint-roadmap` to validate hash integrity, metadata presence (including difficulty), 6-section schema compliance, link validity, and Mermaid DAG representation. This check runs automatically in `just lint` and `just check`.
 
 ______
 
 ## 📄 Standalone Template Reference
 
-The authoritative reference template file is stored at:
-
-- **Template Path**: [resources/template.md](./resources/template.md)
-
-All milestone writeups must be strictly aligned with this template schema.
-
-______
-
-## 📝 Detailed Goal Writeup Format Specification
-
-Every milestone file in `roadmap/` must follow the 6-section schema defined in [resources/template.md](./resources/template.md):
-
-### Header & Metadata Block
-
-Milestone metadata (ID, Status, Difficulty, Focus, Prerequisites) must strictly adhere to the layout in [resources/template.md](./resources/template.md).
-
-### Section 1: Objective & Technical Scope
-
-Defines the technical boundaries of the milestone:
-
-1. **Primary Goals**: Concrete enumerated deliverables (what is built, modified, or solved).
-1. **Scope Boundaries**: Explicit non-goals (what is intentionally deferred to future milestones).
-
-### Section 2: Architectural Design & Invariants
-
-Documents the memory structures, graphs, and invariants:
-
-1. **Memory Layout & Pointer Graph**: Detailed data structures, struct definitions, ASCII diagrams, or memory models.
-1. **Core Systems Invariants**: Rules that must never be violated (e.g. NULL safety, lifecycle ownership, allocation boundaries, tracking registration).
-1. **Architectural Trade-offs**: Analysis of design trade-offs (e.g. CPU vs memory, cache locality vs indirection, complexity vs safety).
-
-### Section 3: Systems Concepts & Guiding Questions
-
-Frames the educational and theoretical foundation:
-
-1. **Underlying Theory**: Key computer science and systems programming principles (e.g. tri-color marking, weak generational hypothesis, open addressing).
-1. **Socratic Inquiries**: Guiding questions to prompt self-discovery on failure modes, undefined behavior, and edge cases.
-1. **Failure Modes & Pitfalls**: Common traps (e.g. use-after-free, memory fragmentation, uninitialized slots).
-
-### Section 4: Implementation Steps & Touchpoints
-
-Enumerates the concrete development path:
-
-1. **Step-by-Step Execution Sequence**: Ordered, incremental tasks to implement the milestone.
-1. **File Touchpoints**: Exact file paths affected across `src/`, `include/`, `tests/`, and `bench/`.
-
-### Section 5: Verification & Acceptance Criteria
-
-Defines empirical validation gates:
-
-1. **Unit & Adversarial Tests**: Specific tests in `tests/` to write or run (boundary conditions, stress tests, failure simulations).
-1. **Zero-Leak Guarantee**: Explicit assertion that all allocations are tracked and confirmed freed via `assert(boot_all_freed())`.
-1. **Tooling Quality Gates**: `just test` (100% pass with ASan/UBSan), `just lint` (`clang-tidy` + docstrings + roadmap linter), `just check` (all pre-commit hooks).
-1. **Milestone Completion & Lesson Extraction**: Explicit protocol triggered upon completion: update status in writeup and `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate a durable lesson in `lessons/` via `lesson-extraction`.
-
-### Section 6: Recommended Reading & External References
-
-Provides curated online literature recommended before and after the goal:
-
-1. **Before Implementation (Conceptual Foundations)**: Authoritative ISO C standards (cppreference), CPython internal documentation (devguide, PEPs), SEI CERT C coding standards, and computer science foundations that the developer must review to understand required data structures, pointer semantics, and memory safety rules before writing code.
-1. **After Implementation (Deep Dives & Systems Context)**: Production runtime source files (CPython, Lua, Linux kernel), systems engineering papers, historical design retrospectives, or comparative VM analyses that contextualize how production systems scale the implemented pattern.
+Every milestone file in `roadmap/` must strictly follow the 6-section schema and metadata header defined in [resources/template.md](./resources/template.md).
 
 ______
 

@@ -54,6 +54,7 @@ ______
    2. **Null-Termination Invariant**: The byte at offset `data[length]` must always be `\0`. This ensures `string_cstr()` can be passed directly to `printf`, `strcmp`, and C standard library routines with zero allocation or conversion overhead.
    3. **Immutability Invariant**: Following construction, string payload characters must never be modified.
    4. **$O(1)$ Length Invariant**: The string length is cached upon construction in `length`, ensuring `object_len()` executes in $O(1)$ without scanning the buffer via `strlen`.
+
 3. **Architectural Trade-offs**:
    1. Storing both an explicit length and a trailing null terminator costs 1 additional byte per string, but provides the $O(1)$ speed of Pascal strings alongside complete compatibility with standard C string APIs.
 

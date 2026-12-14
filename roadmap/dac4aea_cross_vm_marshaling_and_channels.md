@@ -61,6 +61,7 @@ ______
    2. **Recipient Ownership Invariant**: Deserializing a payload into VM B allocates new objects exclusively within VM B's heap, with initial reference counts of 1 and proper registration in `vm_b->objects`.
    3. **Single Resolution Invariant**: A `future_t` is fulfilled exactly once by the worker thread upon task completion. Subsequent reads by the coordinator return the resolved payload without re-executing.
    4. **Independent GC Safety Invariant**: Garbage collection runs on VM A or VM B at any moment without affecting in-flight futures, because intermediate marshal buffers exist entirely outside both GC heaps.
+
 3. **Architectural Trade-offs**:
    1. Deep-copy marshaling incurs memory allocation and copy overhead compared to shared-memory pointer passing, but completely eliminates data races, lock contention, and cross-thread garbage collection synchronization pauses.
 

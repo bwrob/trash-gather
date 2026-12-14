@@ -3,7 +3,8 @@ name: libgen-resource
 description: >-
   Search and download educational engineering books and papers from Library Genesis using
   libgen-api-enhanced, save copies to resources/, and maintain BibTeX bibliography entries in
-  resources/references.bib. Activate whenever citing or mentioning a book in lessons/ or roadmap/.
+  resources/references.bib. Activate ONLY when introducing a new book or paper not already
+  present in resources/references.bib.
 ---
 
 # Libgen Resource Skill (`libgen-resource`)
@@ -14,9 +15,9 @@ ______
 
 ## 🎯 Core Objectives & Operational Boundaries
 
-1. **Automatic Acquisition**: Whenever an educational book or canonical textbook (e.g. *The Garbage Collection Handbook*, *Crafting Interpreters*, *Computer Systems: A Programmer's Perspective*) is mentioned or cited in `lessons/` or `roadmap/`, query Library Genesis to retrieve it if available.
+1. **Missing-Book Acquisition Only**: Check [`resources/references.bib`](../../../resources/references.bib) first. Only query Library Genesis when introducing a new textbook or paper that is **not** already tracked in `resources/`. Never re-query LibGen for already-tracked references.
 2. **Tracked Repository Storage**: Downloaded artifacts and bibliography files are placed in `resources/` (which is **never gitignored**).
-3. **Persistent Bibliography**: Every retrieved or cited resource must have an authoritative BibTeX entry maintained in [`resources/references.bib`](file:///Users/bwrob/dev/trash-gather/resources/references.bib).
+3. **Persistent Bibliography**: Every retrieved or cited resource must have an authoritative BibTeX entry maintained in [`resources/references.bib`](../../../resources/references.bib).
 4. **Resilient Failure Handling**: Network interruptions or mirror rate-limits must never halt workflow progress. If an automated download stream times out, record the BibTeX citation and primary mirror URL cleanly into `resources/references.bib`.
 
 ______
@@ -39,7 +40,7 @@ flowchart TD
 To inspect candidates without downloading:
 
 ```bash
-uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py search "<Title or Author>" --limit 5
+just libgen-search "<Title or Author>"
 ```
 
 ### Step 2: Download & Register into Bibliography
@@ -47,11 +48,11 @@ uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py search "<Ti
 To fetch the book, save it to `resources/`, and register its BibTeX entry:
 
 ```bash
-uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py download "<Title or Keywords>" --preferred-format pdf
+just libgen-download "<Title or Keywords>"
 ```
 
 - Target file is saved strictly as `resources/<author_surname>_<year>_<short_title_slug>.<ext>` (e.g. `seacord_2020_effective_c.pdf`).
-- Formatted `@book{...}` entry is appended to [`resources/references.bib`](file:///Users/bwrob/dev/trash-gather/resources/references.bib) with matching key `<author_surname><year><short_title>` (e.g. `seacord2020effective`).
+- Formatted `@book{...}` entry is appended to [`resources/references.bib`](../../../resources/references.bib) with matching key `<author_surname><year><short_title>` (e.g. `seacord2020effective`).
 
 ### Step 3: Index into Local Literature RAG & Validate Parity
 

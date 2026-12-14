@@ -63,6 +63,7 @@ ______
    2. **Reference Propagation on Copy**: Every element pointer written into a newly allocated list copy must have its refcount incremented via `object_incref`.
    3. **Rollback on Allocation Failure**: If allocation fails during `list_copy`, any partially copied element references must be rolled back via `object_decref` before releasing memory and returning NULL.
    4. **Immutable Identity Invariant**: Calling `tuple_copy(tuple)` must return the exact same pointer `tuple` with `object_incref(tuple)` applied, preserving memory efficiency.
+
 3. **Architectural Trade-offs**:
    1. In-place reversal operates in $O(1)$ auxiliary space and $O(N)$ time, but cannot be applied to immutable tuples. Reversing a tuple requires allocating a new tuple.
 

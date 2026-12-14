@@ -4,9 +4,10 @@
  */
 
 #include "bootlib.h"
+#include "list.h"
 #include "munit.h"
-#include "new.h"
 #include "object.h"
+#include "tuple.h"
 #include "vm.h"
 
 #include <assert.h>
@@ -14,6 +15,26 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+
+/**
+ * @brief Helper to clean up a VM in unit tests where objects are freed directly
+ * by reference counting decrements.
+ */
+static void vm_cleanup_after_refcount(
+    void
+)
+{
+    vm_t *vm = vm_get_current();
+    if (vm == NULL)
+    {
+        return;
+    }
+    if (vm->objects != NULL)
+    {
+        vm->objects->count = 0;
+    }
+    vm_free();
+}
 
 /**
  * @brief Adversarial probe: NULL safety and parameter rejection.

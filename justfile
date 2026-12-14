@@ -15,8 +15,10 @@ export CPP_STD := "c++17"
 # C Compiler & Build Tooling
 
 CC := "gcc"
-CFLAGS := "-Wall -Wextra -Wswitch -std=" + C_STD + " -g -fsanitize=address,undefined -Iinclude " + SRC_INCS + "-Ivendor/munit -Ivendor/bootlib"
+CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+SRC_CFLAGS := CFLAGS + " -Wpedantic"
 COV_FLAGS := CFLAGS + " --coverage"
+SRC_COV_FLAGS := SRC_CFLAGS + " --coverage"
 BIN_DIR := "bin"
 
 # Dynamically discover all runtime source modules in src/ (excluding main.c)
@@ -27,14 +29,16 @@ TEST_OBJS := `find tests -name 'test_*.c' ! -name 'test_runner.c' -exec basename
 
 # Docstring Linting Scope (directories passed to scripts/lint_docstrings.py)
 
-DOC_LINT_DIRS := "include vendor/bootlib bench tests"
+DOC_LINT_DIRS := "vendor/bootlib bench tests"
 
 # Benchmark Configuration (Google Benchmark / C++)
 
+BENCH_CC := "clang"
 BENCH_CXX := "clang++"
 BREW_BENCH_INC := `pkg-config --cflags-only-I benchmark 2>/dev/null || if [ -d /opt/homebrew/opt/google-benchmark/include ]; then echo "-I/opt/homebrew/opt/google-benchmark/include"; elif [ -d /usr/local/opt/google-benchmark/include ]; then echo "-I/usr/local/opt/google-benchmark/include"; fi`
 BREW_BENCH_LIB := `pkg-config --libs benchmark 2>/dev/null || if [ -d /opt/homebrew/opt/google-benchmark/lib ]; then echo "-L/opt/homebrew/opt/google-benchmark/lib -lbenchmark -pthread"; else echo "-lbenchmark -pthread"; fi`
-BENCH_FLAGS := "-O3 -std=" + CPP_STD + " -fsanitize=address,undefined -Iinclude " + SRC_INCS + "-Ivendor/bootlib " + BREW_BENCH_INC
+BENCH_CFLAGS := "-O3 -DNDEBUG -Wall -Wextra -Wswitch -Werror -std=" + C_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+BENCH_FLAGS := "-O3 -DNDEBUG -Wall -Wextra -Werror -std=" + CPP_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/bootlib " + BREW_BENCH_INC
 BENCH_LIBS := BREW_BENCH_LIB
 
 # ==============================================================================
@@ -50,7 +54,7 @@ mkdir-bin:
 # Compile munit object
 [private]
 @munit-obj: mkdir-bin
-    {{ CC }} {{ CFLAGS }} -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
+    {{ CC }} {{ CFLAGS }} -Wno-error -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
 
 # Compile src objects
 [private]
@@ -58,7 +62,7 @@ mkdir-bin:
     {{ CC }} {{ CFLAGS }} -include bootlib.h -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bootlib.o
     @set -e; for f in $(find src -name '*.c' ! -name 'main.c'); do \
         base=$(basename "$f" .c); \
-        {{ CC }} {{ CFLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
+        {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
     done
 
 # Compile test runner binary
@@ -114,12 +118,12 @@ leaks: test-build
 # Measure line coverage using gcov / llvm-cov
 coverage: mkdir-bin
     @rm -f {{ BIN_DIR }}/*.gcda {{ BIN_DIR }}/*.gcno
-    {{ CC }} {{ CFLAGS }} -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
+    {{ CC }} {{ CFLAGS }} -Wno-error -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
     {{ CC }} {{ COV_FLAGS }} -include bootlib.h -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bootlib.o
 
     @set -e; for f in $(find src -name '*.c' ! -name 'main.c'); do \
         base=$(basename "$f" .c); \
-        {{ CC }} {{ COV_FLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
+        {{ CC }} {{ SRC_COV_FLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
     done
     @set -e; for f in $(find tests -name '*.c'); do \
         base=$(basename "$f" .c); \
@@ -127,17 +131,23 @@ coverage: mkdir-bin
     done
     {{ CC }} {{ COV_FLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/munit.o {{ TEST_OBJS }} {{ BIN_DIR }}/test_runner.o -o {{ BIN_DIR }}/cov_runner
     ./{{ BIN_DIR }}/cov_runner > /dev/null
-    @if command -v xcrun >/dev/null 2>&1; then \
-        xcrun llvm-cov gcov {{ SRC_OBJS }}; \
+    @set -e; \
+    if command -v xcrun >/dev/null 2>&1; then \
+        GCOV_OUT=$(xcrun llvm-cov gcov {{ SRC_OBJS }}); \
     else \
-        gcov {{ SRC_OBJS }}; \
+        GCOV_OUT=$(gcov {{ SRC_OBJS }}); \
+    fi; \
+    printf '%s\n' "$GCOV_OUT"; \
+    rm -f *.gcov; \
+    if printf '%s\n' "$GCOV_OUT" | grep -E '^Lines executed:' | grep -vq '100\.00%'; then \
+        echo "ERROR: Line coverage is below 100.00%!"; \
+        exit 1; \
     fi
-    @rm -f *.gcov
 
 # Build the main sandbox executable
 build: src-objs
-    {{ CC }} {{ CFLAGS }} -include bootlib.h -c src/main.c -o {{ BIN_DIR }}/main.o
-    {{ CC }} {{ CFLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/main.o -o {{ BIN_DIR }}/main_app
+    {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -c src/main.c -o {{ BIN_DIR }}/main.o
+    {{ CC }} {{ SRC_CFLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/main.o -o {{ BIN_DIR }}/main_app
 
 # Run the main sandbox executable
 run: build
@@ -151,16 +161,16 @@ clean:
 compiledb:
     uv run python scripts/gen_compile_commands.py
 
-# Format all C/C++ source files, Markdown documentation, TOML configurations, and justfile
-format: format-c format-md format-toml format-just
+# Format all C/C++, Python, Markdown, TOML, and justfile sources
+format: format-c format-py format-md format-toml format-just
 
 # Format all C/C++ source and header files using clang-format
 format-c:
-    find src tests bench include -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format -i
+    find src tests bench -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format -i
 
 # Check C/C++ formatting without modifying files
 format-c-check:
-    find src tests bench include -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format --dry-run --Werror
+    find src tests bench -type f \( -name '*.[ch]' -o -name '*.cpp' \) | xargs uv run clang-format --dry-run --Werror
 
 # Format Markdown documentation and skills with rumdl
 format-md:
@@ -190,8 +200,12 @@ format-just:
 format-just-check:
     just --unstable --fmt --check
 
+# Check Python formatting without modifying files
+format-py-check:
+    uv run ruff format --check scripts/
+
 # Check all formatting without modifying files
-format-check: format-c-check format-md-check format-toml-check format-just-check
+format-check: format-c-check format-py-check format-md-check format-toml-check format-just-check
 
 # Check Python code formatting, linting, types, and cognitive complexity (ruff, pyrefly, complexipy)
 lint-py:
@@ -208,6 +222,11 @@ format-py:
 # Run docstring linting across configured DOC_LINT_DIRS
 lint-docs:
     uv run python scripts/lint_docstrings.py {{ DOC_LINT_DIRS }}
+
+# Check C sources and tests for compiler warnings with -Werror (fast syntax-only pass)
+lint-c-warnings:
+    {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -fsyntax-only $(find src -name '*.c')
+    {{ CC }} {{ CFLAGS }} -include bootlib.h -fsyntax-only $(find tests -name '*.c')
 
 # Run static analysis on C source files using clang-tidy
 lint-c:
@@ -242,13 +261,17 @@ lint-roadmap:
 new-milestone slug title="" difficulty="3":
     uv run python scripts/new_milestone.py {{ slug }} "{{ title }}" --difficulty {{ difficulty }}
 
-# Scaffold a new workspace agent skill with templates and subdirectories
-new-skill name desc="":
-    uv run python .agents/skills/skill-creator/scripts/scaffold_skill.py {{ name }} {{ if desc != "" { "--description \"" + desc + "\"" } else { "" } }}
-
 # Validate parity between resources directory and references.bib
 lint-resources:
     uv run python scripts/lint_resources.py
+
+# Search Library Genesis for a book not yet in resources/
+libgen-search query limit="5":
+    uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py search "{{ query }}" --limit {{ limit }}
+
+# Download a new book to resources/ and register it in resources/references.bib
+libgen-download query format="pdf":
+    uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py download "{{ query }}" --preferred-format {{ format }}
 
 # Index textbooks in resources/ into local LanceDB vector database
 rag-index book="":
@@ -278,20 +301,20 @@ cpython-view file start="1" end="80":
 cpython-search query file="tuple":
     uv run python scripts/cpython_explorer.py search "{{ query }}" --file "{{ file }}"
 
-# Run static analysis and formatting checks (clang-tidy, docstrings, roadmap, resources, Python, Markdown, and justfile)
-lint: lint-c lint-docs lint-roadmap lint-resources lint-py lint-md format-just-check
+# Run static analysis and formatting checks (compiler warnings, clang-tidy, docstrings, headers, roadmap, resources, Python, Markdown, and justfile)
+lint: lint-c-warnings lint-c lint-docs lint-header-dag lint-headers-standalone lint-roadmap lint-resources lint-py lint-md format-just-check
 
 # Install development dependencies via Homebrew Brewfile (macOS)
 install-deps:
     brew bundle
 
-# Compile src objects for benchmarks (without bootlib override)
+# Compile src objects for benchmarks (without bootlib override or sanitizers)
 [private]
 bench-objs: mkdir-bin
-    {{ CC }} {{ CFLAGS }} -DBOOTLIB_NO_OVERRIDE -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bench_bootlib.o
+    {{ BENCH_CC }} {{ BENCH_CFLAGS }} -DBOOTLIB_NO_OVERRIDE -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bench_bootlib.o
     @set -e; for f in $(find src -name '*.c' ! -name 'main.c'); do \
         base=$(basename "$f" .c); \
-        {{ CC }} {{ CFLAGS }} -DBOOTLIB_NO_OVERRIDE -c "$f" -o "{{ BIN_DIR }}/bench_${base}.o"; \
+        {{ BENCH_CC }} {{ BENCH_CFLAGS }} -DBOOTLIB_NO_OVERRIDE -c "$f" -o "{{ BIN_DIR }}/bench_${base}.o"; \
     done
 
 # Compile benchmark runner binary
@@ -302,10 +325,10 @@ bench-build: bench-objs
 bench: bench-build
     ./{{ BIN_DIR }}/bench_runner
 
-# Run all pre-commit hooks manually across all files
+# Run all prek hooks manually across all files
 check:
-    uv run pre-commit run --all-files
+    uv run prek run --all-files
 
-# Install Git pre-commit hook via pre-commit tool
+# Install Git pre-commit hook via prek
 setup-hooks:
-    uv run pre-commit install
+    uv run prek install

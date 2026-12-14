@@ -39,7 +39,7 @@ Flexible array members provide contiguous payload storage without pointer indire
 ```c
 typedef struct {
   size_t size;
-  object_t *items[]; /* Flexible array member: must be the last struct member */
+  object_t *elements[]; /* Flexible array member: must be the last struct member */
 } tuple_t;
 ```
 
@@ -47,7 +47,7 @@ typedef struct {
 
 Because `sizeof(tuple_t)` **omits** the flexible array member entirely under C99/C17 (MEM33-C), it contains space for `0` elements:
 
-$$\\text{allocation_size} = \\text{sizeof}(\\text{tuple_t}) + N \\times \\text{sizeof}(\\text{object_t}\*)$$
+$$\text{allocation\_size} = \text{sizeof}(\text{tuple\_t}) + N \times \text{sizeof}(\text{object\_t}*)$$
 
 ### Correctness Rules
 
@@ -59,7 +59,8 @@ $$\\text{allocation_size} = \\text{sizeof}(\\text{tuple_t}) + N \\times \\text{s
    }
    ```
 
-1. **Slot Safety (Zero Initialization)**: All elements `items[0 .. size-1]` must be explicitly initialized to `NULL` (via `memset`, `calloc`, or explicit loop) immediately upon allocation. Leaving uninitialized pointers causes undefined behavior if GC tracing runs before population.
+1. **Slot Safety (Zero Initialization)**: All elements `elements[0 .. size-1]` must be explicitly initialized to `NULL` (via `memset`, `calloc`, or explicit loop) immediately upon allocation. Leaving uninitialized pointers causes undefined behavior if GC tracing runs before population.
+
 1. **Union Invariant**: A struct containing a flexible array member **cannot** appear directly by value inside a `union`. It must be referenced via pointer (`tuple_t *v_tuple`).
 
 ______
@@ -83,7 +84,7 @@ Every function accepting or returning an `object_t*` must declare ownership sema
 
 ### The Cycle Hazard
 
-Reference counting alone **cannot** reclaim cyclic reference graphs (e.g., $A \\to B \\to A$). Any object holding reference cycles will leak unless an auxiliary tracing collector (or cycle detector) breaks or sweeps the cycle.
+Reference counting alone **cannot** reclaim cyclic reference graphs (e.g., $A \to B \to A$). Any object holding reference cycles will leak unless an auxiliary tracing collector (or cycle detector) breaks or sweeps the cycle.
 
 ______
 
@@ -105,7 +106,7 @@ The garbage collector traces reachability starting from the **root set**:
 
 Every container variant that can store object pointers must be handled in the GC tracing phase:
 
-- **Tuples / Arrays**: Iterate $i \\in [0, \\text{size}-1]$ and blacken `items[i]`. Guard against `NULL` slots!
+- **Tuples / Lists**: Iterate $i \in [0, \text{size}-1]$ and blacken `elements[i]`. Guard against `NULL` slots!
 - **Cyclic Meshes**: The marker must check if an object is already marked before recursing; otherwise, cycles cause unbounded stack overflow.
 
 ### 3. Sweeping & Teardown Symmetry
@@ -121,34 +122,18 @@ ______
 
 ## 5. Allocation Failure Rollback (`goto cleanup`)
 
-When an operation requires multiple sequential allocations (e.g., allocating an `object_t` envelope followed by a `tuple_t` payload):
+When an operation requires multiple sequential allocations (e.g., allocating an `object_t` envelope followed by a `tuple_t` payload), structure unwinding in reverse acquisition order:
 
-```c
-object_t *tuple_new(size_t size) {
-  object_t *obj = object_new(TUPLE);
-  if (obj == NULL) {
-    return NULL;
-  }
+```text
+1. Allocate envelope (object_t)           --> on NULL: return NULL
+2. Check size arithmetic for overflow     --> on overflow: goto fail_payload
+3. Allocate payload (tuple_t + N slots)   --> on NULL: goto fail_payload
+4. Zero-initialize elements[0 .. size-1]
+5. Attach payload to envelope and return
 
-  size_t alloc_bytes = sizeof(tuple_t) + size * sizeof(object_t *);
-  tuple_t *tuple = malloc(alloc_bytes);
-  if (tuple == NULL) {
-    goto fail_tuple;
-  }
-
-  tuple->size = size;
-  for (size_t i = 0; i < size; i++) {
-    tuple->items[i] = NULL;
-  }
-
-  obj->data.v_tuple = tuple;
-  return obj;
-
-fail_tuple:
-  /* Roll back: do not leak obj */
-  object_free_raw(obj);
-  return NULL;
-}
+fail_payload:
+  Unwind and free envelope (no leak, no double-free)
+  return NULL
 ```
 
 *Rule*: Never return `NULL` from a multi-stage allocator without unwinding all previous allocations in reverse order.
