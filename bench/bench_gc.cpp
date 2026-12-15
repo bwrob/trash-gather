@@ -8,6 +8,7 @@
 
 extern "C"
 {
+#include "vm/gc.h"
 #include "vm/stack.h"
 #include "vm/vm.h"
 #include "vm_objects/object.h"
@@ -56,7 +57,7 @@ static void BM_GarbageCollection_Sweep(
         state.ResumeTiming();
 
         // Trigger GC pass on 100% unreachable objects
-        vm_collect_garbage();
+        gc_collect();
 
         state.PauseTiming();
         vm_free();
@@ -92,7 +93,7 @@ static void BM_GarbageCollection_Retained(
         }
         state.ResumeTiming();
 
-        vm_collect_garbage();
+        gc_collect();
 
         state.PauseTiming();
         vm_free();
@@ -130,7 +131,7 @@ static void BM_NestedVectorTracing(
         }
         state.ResumeTiming();
 
-        vm_collect_garbage();
+        gc_collect();
 
         state.PauseTiming();
         vm_free();

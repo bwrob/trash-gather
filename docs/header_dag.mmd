@@ -1,5 +1,9 @@
 flowchart TD
+  subgraph sg_src_utils ["src/utils/"]
+    h_memory_h["memory.h"]
+  end
   subgraph sg_src_vm ["src/vm/"]
+    h_gc_h["gc.h"]
     h_stack_h["stack.h"]
     h_vm_h["vm.h"]
   end
@@ -14,7 +18,9 @@ flowchart TD
   h_vm_h --> h_object_h
   h_vm_h --> h_stack_h
 
+  click h_gc_h "src/vm/gc.h" "Jump to gc.h"
   click h_list_h "src/vm_objects/list.h" "Jump to list.h"
+  click h_memory_h "src/utils/memory.h" "Jump to memory.h"
   click h_object_h "src/vm_objects/object.h" "Jump to object.h"
   click h_stack_h "src/vm/stack.h" "Jump to stack.h"
   click h_tuple_h "src/vm_objects/tuple.h" "Jump to tuple.h"

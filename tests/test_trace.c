@@ -6,6 +6,7 @@
 
 #include "bootlib.h"
 #include "munit.h"
+#include "vm/gc.h"
 #include "vm/vm.h"
 #include "vm_objects/object.h"
 
@@ -36,14 +37,14 @@ munit_case(
         // After referencing and marking, the
         // vector should be marked, but not the contents
         frame_reference_object(frame, vector);
-        vm_mark();
+        gc_mark();
         assert_true(vector->is_marked);
         assert_false(x->is_marked);
         assert_false(y->is_marked);
         assert_false(z->is_marked);
 
         // After tracing, the contents should be marked
-        vm_trace();
+        gc_trace();
         assert_true(vector->is_marked);
         assert_true(x->is_marked);
         assert_true(y->is_marked);
@@ -72,14 +73,14 @@ munit_case(
         object_t *outer = tuple_new_2(inner, val3);
 
         frame_reference_object(frame, outer);
-        vm_mark();
+        gc_mark();
         assert_true(outer->is_marked);
         assert_false(inner->is_marked);
         assert_false(val1->is_marked);
         assert_false(val2->is_marked);
         assert_false(val3->is_marked);
 
-        vm_trace();
+        gc_trace();
         assert_true(outer->is_marked);
         assert_true(inner->is_marked);
         assert_true(val1->is_marked);
@@ -115,13 +116,13 @@ munit_case(
         // After referencing and marking, the
         // list should be marked, but not the contents
         frame_reference_object(frame, devs);
-        vm_mark();
+        gc_mark();
         assert_true(devs->is_marked);
         assert_false(lane->is_marked);
         assert_false(teej->is_marked);
 
         // After tracing, the contents should be marked
-        vm_trace();
+        gc_trace();
         assert_true(devs->is_marked);
         assert_true(lane->is_marked);
         assert_true(teej->is_marked);
@@ -162,8 +163,8 @@ munit_case(
         list_set(alldevs, 1, terminaldevs);
 
         frame_reference_object(frame, alldevs);
-        vm_mark();
-        vm_trace();
+        gc_mark();
+        gc_trace();
 
         assert_true(bootdevs->is_marked);
         assert_true(lane->is_marked);
@@ -181,28 +182,32 @@ munit_case(
 );
 
 /**
- * @brief Test that trace_mark_object skips pushing objects that are already
- * marked.
+ * @brief Test that tracing handles already-marked shared nodes and reachable
+ * cycles without re-queuing or looping infinitely.
  */
 munit_case(
     SUBMIT,
-    test_trace_mark_object_already_marked,
+    test_trace_shared_and_cyclic_reachable,
     {
         vm_new();
-        ptr_stack_t *gray_objects = stack_new(8);
-        object_t *obj = integer_new(7);
+        frame_t *frame = vm_new_frame();
 
-        assert_not_null(gray_objects, "must allocate gray object stack");
-        assert_not_null(obj, "must allocate object");
+        object_t *shared = integer_new(7);
+        object_t *branch_a = list_new(2);
+        object_t *branch_b = list_new(2);
+        list_set(branch_a, 0, shared);
+        list_set(branch_a, 1, branch_b);
+        list_set(branch_b, 0, shared);
+        list_set(branch_b, 1, branch_a);
 
-        obj->is_marked = true;
-        trace_mark_object(obj, gray_objects);
+        frame_reference_object(frame, branch_a);
+        gc_mark();
+        gc_trace();
 
-        assert_size(
-            gray_objects->count, ==, 0, "already-marked objects must not be pushed"
-        );
+        assert_true(branch_a->is_marked);
+        assert_true(branch_b->is_marked);
+        assert_true(shared->is_marked);
 
-        stack_free(gray_objects);
         vm_free();
         assert(boot_all_freed());
     }
@@ -221,8 +226,8 @@ munit_case(
 
         list_set(unreachable, 0, unreachable);
 
-        vm_mark();
-        vm_trace();
+        gc_mark();
+        gc_trace();
 
         assert_false(unreachable->is_marked);
 
@@ -251,12 +256,12 @@ munit_case(
         assert_false(container->is_marked);
 
         frame_reference_object(frame, container);
-        vm_mark();
+        gc_mark();
         assert_true(container->is_marked);
         assert_false(none->is_marked);
         assert_false(t0->is_marked);
 
-        vm_trace();
+        gc_trace();
         assert_true(container->is_marked);
         assert_false(none->is_marked);
         assert_false(t0->is_marked);
@@ -267,21 +272,74 @@ munit_case(
 );
 
 /**
- * @brief Adversarial test: trace_blacken_object and trace_mark_object safely
- * handle NULL pointers without crashing.
+ * @brief Adversarial test: gc_trace safely handles NULL child slots inside a
+ * rooted sparse list while marking populated siblings.
  */
 munit_case(
     RUN,
-    test_trace_null_safety,
+    test_trace_sparse_list_null_slots,
     {
         vm_new();
-        ptr_stack_t *gray_objects = stack_new(8);
+        frame_t *frame = vm_new_frame();
 
-        trace_blacken_object(NULL, gray_objects);
-        trace_mark_object(NULL, gray_objects);
-        assert_size(gray_objects->count, ==, 0);
+        object_t *sparse = list_new(3);
+        object_t *val = integer_new(42);
+        list_set(sparse, 1, val); // slots 0 and 2 remain NULL
 
-        stack_free(gray_objects);
+        frame_reference_object(frame, sparse);
+        gc_mark();
+        gc_trace();
+
+        assert_true(sparse->is_marked);
+        assert_true(val->is_marked);
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: gc_trace grows the internal gray_objects stack past
+ * its initial capacity (8) across both wide fan-out and deep nesting.
+ */
+munit_case(
+    RUN,
+    test_trace_gray_stack_growth,
+    {
+        vm_new();
+        frame_t *frame = vm_new_frame();
+
+        const size_t wide_count = 20;
+        object_t *wide = list_new(wide_count);
+        object_t *leaves[20];
+        for (size_t i = 0; i < wide_count; i++)
+        {
+            leaves[i] = integer_new((int)i);
+            list_set(wide, i, leaves[i]);
+        }
+
+        // Deep chain of 20 nested lists anchored at the last leaf
+        object_t *chain = leaves[0];
+        for (size_t i = 0; i < 20; i++)
+        {
+            object_t *node = list_new(1);
+            list_set(node, 0, chain);
+            chain = node;
+        }
+
+        frame_reference_object(frame, wide);
+        frame_reference_object(frame, chain);
+
+        gc_mark();
+        gc_trace();
+
+        assert_true(wide->is_marked);
+        for (size_t i = 0; i < wide_count; i++)
+        {
+            assert_true(leaves[i]->is_marked);
+        }
+        assert_true(chain->is_marked);
+
         vm_free();
         assert(boot_all_freed());
     }
@@ -292,9 +350,10 @@ MunitTest trace_tests[] = {
     munit_test("/nested_tuples", test_trace_nested_tuples),
     munit_test("/list", test_trace_list),
     munit_test("/nested", test_trace_nested),
-    munit_test("/mark_already_marked", test_trace_mark_object_already_marked),
+    munit_test("/shared_and_cyclic_reachable", test_trace_shared_and_cyclic_reachable),
     munit_test("/unreachable_cycle", test_trace_unreachable_cycle),
     munit_test("/immortals", test_trace_immortals),
-    munit_test("/null_safety", test_trace_null_safety),
+    munit_test("/sparse_list_null_slots", test_trace_sparse_list_null_slots),
+    munit_test("/gray_stack_growth", test_trace_gray_stack_growth),
     munit_null_test,
 };

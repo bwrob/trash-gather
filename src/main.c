@@ -1,4 +1,5 @@
 #include "bootlib.h"
+#include "vm/gc.h"
 #include "vm/vm.h"
 #include "vm_objects/object.h"
 
@@ -18,13 +19,13 @@ int main(
     frame_reference_object(f1, s);
 
     printf("Created string object in frame 1. Collecting garbage...\n");
-    vm_collect_garbage();
+    gc_collect();
 
     vm_t *vm = vm_get_current();
     printf("Object count in VM: %zu\n", vm->objects->count);
 
     frame_free(vm_frame_pop());
-    vm_collect_garbage();
+    gc_collect();
     printf(
         "Freed frame 1 and collected garbage. Object count in VM: %zu\n",
         vm->objects->count

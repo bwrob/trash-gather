@@ -47,7 +47,7 @@ flowchart TD
     direction TB
     subgraph T1_Runtime ["GC Boundary & Hardening"]
       direction TB
-      m_77a68dc["Separate GC<br/>Module"]:::planned
+      m_77a68dc["Separate GC<br/>Module"]:::completed
       m_509705c["Fallible Stack &amp;<br/>Frame Alloc"]:::planned
     end
     subgraph T1_Data ["Singletons, Strings & Lists"]
@@ -361,7 +361,7 @@ ______
 1. **[Separate Garbage Collection from Virtual Machine Module](77a68dc_separate_gc_module.md)**
 
    - **ID:** `77a68dc`
-   - **Status:** 📋 Planned
+   - **Status:** ✅ Completed
    - **Difficulty:** 1 / 5
    - **Prerequisites:** [`393f420`](393f420_hybrid_gc_runtime.md)
    - **Focus:** Decouple cyclic mark-and-sweep garbage collection routines into a dedicated `gc.h` and `gc.c` module, separating memory reclamation mechanics from virtual machine runtime state and execution frame management.
