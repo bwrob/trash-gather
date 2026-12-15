@@ -196,7 +196,7 @@ def split_oversized_block(
         chunk_idx += 1
         if end == len(words):
             break
-        st += max_words - overlap_words
+        st += max(1, max_words - overlap_words)
 
     return chunks, chunk_idx
 
@@ -244,6 +244,13 @@ def compute_overlap_blocks(
     return overlap_blocks, overlap_count
 
 
+def _is_section_boundary(curr_blocks: list[DocBlock], b: DocBlock) -> bool:
+    """Return True when b starts a different named section than curr_blocks."""
+    return bool(
+        curr_blocks and b.section and curr_blocks[0].section and b.section != curr_blocks[0].section
+    )
+
+
 def should_flush_chunk(
     curr_blocks: list[DocBlock],
     curr_words: int,
@@ -254,11 +261,20 @@ def should_flush_chunk(
     """Determine whether the current accumulator should be finalized as a chunk."""
     if not curr_blocks:
         return False
-    # Semantic heading boundary: split if section changes between blocks
-    if b.section and curr_blocks[0].section and b.section != curr_blocks[0].section:
+    if _is_section_boundary(curr_blocks, b):
         return True
-    # Word budget boundary exceeded
     return curr_words + b_words > max_words
+
+
+def _next_accumulator(
+    curr_blocks: list[DocBlock],
+    b: DocBlock,
+    overlap_words: int,
+) -> tuple[list[DocBlock], int]:
+    """Reset accumulator on section change, otherwise carry trailing overlap."""
+    if _is_section_boundary(curr_blocks, b):
+        return [], 0
+    return compute_overlap_blocks(curr_blocks, overlap_words)
 
 
 def assemble_text_chunks(
@@ -294,7 +310,7 @@ def assemble_text_chunks(
         if should_flush_chunk(curr_blocks, curr_words, b, b_w, max_words):
             chunks.append(make_chunk_from_blocks(curr_blocks, meta, book_slug, chunk_idx))
             chunk_idx += 1
-            curr_blocks, curr_words = compute_overlap_blocks(curr_blocks, overlap_words)
+            curr_blocks, curr_words = _next_accumulator(curr_blocks, b, overlap_words)
 
         curr_blocks.append(b)
         curr_words += b_w
@@ -308,10 +324,9 @@ def assemble_text_chunks(
 def extract_chunks_from_document(doc_path: Path, meta: BookMetadata) -> list[TextChunk]:
     """Extract structured, layout-aware text chunks across document pages."""
     try:
-        doc = pymupdf.open(doc_path)
+        with pymupdf.open(doc_path) as doc:
+            blocks = extract_document_blocks(doc)
     except Exception:  # noqa: BLE001
         return []
 
-    blocks = extract_document_blocks(doc)
-    doc.close()
     return assemble_text_chunks(blocks, meta)

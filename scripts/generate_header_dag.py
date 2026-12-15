@@ -2,7 +2,7 @@
 """
 Generate a Mermaid dependency graph from C header file #include directives.
 
-Scans specified directories (defaults to src/ and include/) for header files (.h),
+Scans specified directories (defaults to src/) for header files (.h),
 extracts internal header dependencies, detects any inclusion cycles, generates
 a clean Mermaid flowchart diagram with clickable GitHub links, and optionally
 writes it to an output file.
@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from project_config import WORKSPACE_ROOT
 
 app = typer.Typer(
     add_completion=False,
@@ -38,7 +39,7 @@ def parse_includes(header_path: Path, known_headers: set[str]) -> list[str]:
     """Parse #include "header.h" statements matching known internal project headers."""
     content = header_path.read_text(encoding="utf-8")
     includes: list[str] = []
-    for match in re.finditer(r'#include\s+["<]([^">]+\.h)[">]', content):
+    for match in re.finditer(r'^\s*#include\s+["<]([^">]+\.h)[">]', content, re.MULTILINE):
         inc_target = Path(match.group(1)).name
         if (
             inc_target in known_headers
@@ -124,7 +125,7 @@ def generate_mermaid_graph(
 def main(
     dirs: Annotated[
         list[str] | None,
-        typer.Argument(help="Directories to search for header files (default: src include)."),
+        typer.Argument(help="Directories to search for header files (default: src)."),
     ] = None,
     output: Annotated[
         Path | None,
@@ -150,8 +151,8 @@ def main(
     ] = False,
 ) -> None:
     """Generate Mermaid graph of C header file dependencies."""
-    search_dir_names = dirs if dirs else ["src", "include"]
-    project_root = Path.cwd()
+    search_dir_names = dirs if dirs else ["src"]
+    project_root = WORKSPACE_ROOT
     search_dirs = [project_root / d for d in search_dir_names]
 
     headers_map = discover_headers(search_dirs)

@@ -3,7 +3,7 @@ default: test
 # ==============================================================================
 # Global Configuration Variables (Single Source of Truth)
 # ==============================================================================
-# Dynamically discover all include directories in src/
+# Root include directory for runtime sources
 
 SRC_INCS := "-Isrc "
 
@@ -15,7 +15,7 @@ export CPP_STD := "c++17"
 # C Compiler & Build Tooling
 
 CC := "gcc"
-CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -fno-sanitize-recover=all " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
 SRC_CFLAGS := CFLAGS + " -Wpedantic"
 COV_FLAGS := CFLAGS + " --coverage"
 SRC_COV_FLAGS := SRC_CFLAGS + " --coverage"
@@ -23,9 +23,9 @@ BIN_DIR := "bin"
 
 # Dynamically discover all runtime source modules in src/ (excluding main.c)
 
-SRC_OBJS := `find src -name '*.c' ! -name 'main.c' -exec basename {} .c \; | sort | sed 's|^|bin/|;s|$|\.o|' | tr '\n' ' '`
-BENCH_SRC_OBJS := `find src -name '*.c' ! -name 'main.c' -exec basename {} .c \; | sort | sed 's|^|bin/bench_|;s|$|\.o|' | tr '\n' ' '`
-TEST_OBJS := `find tests -name 'test_*.c' ! -name 'test_runner.c' -exec basename {} .c \; | sort | sed 's|^|bin/|;s|$|\.o|' | tr '\n' ' '`
+SRC_OBJS := `find src -name '*.c' ! -name 'main.c' | sort | sed 's|\.c$||;s|/|_|g;s|^|bin/|;s|$|.o|' | tr '\n' ' '`
+BENCH_SRC_OBJS := `find src -name '*.c' ! -name 'main.c' | sort | sed 's|\.c$||;s|/|_|g;s|^|bin/bench_|;s|$|.o|' | tr '\n' ' '`
+TEST_OBJS := `find tests -name 'test_*.c' ! -name 'test_runner.c' | sort | sed 's|\.c$||;s|/|_|g;s|^|bin/|;s|$|.o|' | tr '\n' ' '`
 
 # Docstring Linting Scope (directories passed to scripts/lint_docstrings.py)
 
@@ -37,8 +37,8 @@ BENCH_CC := "clang"
 BENCH_CXX := "clang++"
 BREW_BENCH_INC := `pkg-config --cflags-only-I benchmark 2>/dev/null || if [ -d /opt/homebrew/opt/google-benchmark/include ]; then echo "-I/opt/homebrew/opt/google-benchmark/include"; elif [ -d /usr/local/opt/google-benchmark/include ]; then echo "-I/usr/local/opt/google-benchmark/include"; fi`
 BREW_BENCH_LIB := `pkg-config --libs benchmark 2>/dev/null || if [ -d /opt/homebrew/opt/google-benchmark/lib ]; then echo "-L/opt/homebrew/opt/google-benchmark/lib -lbenchmark -pthread"; else echo "-lbenchmark -pthread"; fi`
-BENCH_CFLAGS := "-O3 -DNDEBUG -Wall -Wextra -Wswitch -Werror -std=" + C_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
-BENCH_FLAGS := "-O3 -DNDEBUG -Wall -Wextra -Werror -std=" + CPP_STD + " -Iinclude " + SRC_INCS + "-isystem vendor/bootlib " + BREW_BENCH_INC
+BENCH_CFLAGS := "-O3 -DNDEBUG -Wall -Wextra -Wswitch -Werror -std=" + C_STD + " " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+BENCH_FLAGS := "-O3 -DNDEBUG -Wall -Wextra -Werror -std=" + CPP_STD + " " + SRC_INCS + "-isystem vendor/bootlib " + BREW_BENCH_INC
 BENCH_LIBS := BREW_BENCH_LIB
 
 # ==============================================================================
@@ -61,17 +61,17 @@ mkdir-bin:
 @src-objs: mkdir-bin
     {{ CC }} {{ CFLAGS }} -include bootlib.h -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bootlib.o
     @set -e; for f in $(find src -name '*.c' ! -name 'main.c'); do \
-        base=$(basename "$f" .c); \
-        {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
+        obj=$(printf '%s' "$f" | sed 's|\.c$||;s|/|_|g'); \
+        {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${obj}.o"; \
     done
 
 # Compile test runner binary
 @test-build: src-objs munit-obj
     @set -e; for f in $(find tests -name '*.c'); do \
-        base=$(basename "$f" .c); \
-        {{ CC }} {{ CFLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
+        obj=$(printf '%s' "$f" | sed 's|\.c$||;s|/|_|g'); \
+        {{ CC }} {{ CFLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${obj}.o"; \
     done
-    {{ CC }} {{ CFLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/munit.o {{ TEST_OBJS }} {{ BIN_DIR }}/test_runner.o -o {{ BIN_DIR }}/test_runner
+    {{ CC }} {{ CFLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/munit.o {{ TEST_OBJS }} {{ BIN_DIR }}/tests_test_runner.o -o {{ BIN_DIR }}/test_runner
 
 # Run unit tests (only displaying errors, failures, and summary)
 @test *args="": test-build
@@ -87,21 +87,21 @@ test-list: test-build
 
 # Run tests matching a specific pattern or prefix (e.g. `just test-filter trace` or `just test-filter stack`)
 @test-filter pattern: test-build
-    @TESTS=$(./{{ BIN_DIR }}/test_runner --list | grep "{{ pattern }}"); \
+    @TESTS=$(./{{ BIN_DIR }}/test_runner --list | grep -- {{ quote(pattern) }}); \
     if [ -z "$TESTS" ]; then \
-        echo "No tests matched pattern: '{{ pattern }}'"; exit 1; \
+        printf "No tests matched pattern: '%s'\n" {{ quote(pattern) }}; exit 1; \
     else \
         uv run python scripts/run_tests.py $TESTS; \
     fi
 
 # Run interactive LLDB debugger on test suite with --no-fork (or on matching test pattern)
 debug filter="": test-build
-    @if [ -z "{{ filter }}" ]; then \
+    @if [ -z {{ quote(filter) }} ]; then \
         lldb -- ./{{ BIN_DIR }}/test_runner --no-fork; \
     else \
-        TESTS=$(./{{ BIN_DIR }}/test_runner --list | grep "{{ filter }}"); \
+        TESTS=$(./{{ BIN_DIR }}/test_runner --list | grep -- {{ quote(filter) }}); \
         if [ -z "$TESTS" ]; then \
-            echo "No tests matched pattern: '{{ filter }}'"; exit 1; \
+            printf "No tests matched pattern: '%s'\n" {{ quote(filter) }}; exit 1; \
         else \
             lldb -- ./{{ BIN_DIR }}/test_runner --no-fork $TESTS; \
         fi; \
@@ -112,6 +112,7 @@ watch:
     watchexec -e c,h,cpp,py "just test"
 
 # Inspect OS-level memory leaks on macOS
+[macos]
 leaks: test-build
     leaks --atExit -- ./{{ BIN_DIR }}/test_runner
 
@@ -119,17 +120,16 @@ leaks: test-build
 coverage: mkdir-bin
     @rm -f {{ BIN_DIR }}/*.gcda {{ BIN_DIR }}/*.gcno
     {{ CC }} {{ CFLAGS }} -Wno-error -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
-    {{ CC }} {{ COV_FLAGS }} -include bootlib.h -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bootlib.o
-
+    {{ CC }} {{ CFLAGS }} -include bootlib.h -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bootlib.o
     @set -e; for f in $(find src -name '*.c' ! -name 'main.c'); do \
-        base=$(basename "$f" .c); \
-        {{ CC }} {{ SRC_COV_FLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
+        obj=$(printf '%s' "$f" | sed 's|\.c$||;s|/|_|g'); \
+        {{ CC }} {{ SRC_COV_FLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${obj}.o"; \
     done
     @set -e; for f in $(find tests -name '*.c'); do \
-        base=$(basename "$f" .c); \
-        {{ CC }} {{ COV_FLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
+        obj=$(printf '%s' "$f" | sed 's|\.c$||;s|/|_|g'); \
+        {{ CC }} {{ CFLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${obj}.o"; \
     done
-    {{ CC }} {{ COV_FLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/munit.o {{ TEST_OBJS }} {{ BIN_DIR }}/test_runner.o -o {{ BIN_DIR }}/cov_runner
+    {{ CC }} {{ COV_FLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/munit.o {{ TEST_OBJS }} {{ BIN_DIR }}/tests_test_runner.o -o {{ BIN_DIR }}/cov_runner
     TRASH_GATHER_TEST_RUNNER={{ BIN_DIR }}/cov_runner uv run python scripts/run_tests.py
     uv run python scripts/check_coverage.py
 
@@ -224,7 +224,7 @@ lint-c-warnings:
 
 # Run static analysis on C source files, bootlib, and tests using clang-tidy
 lint-c:
-    clang-tidy $(find src -name '*.c') vendor/bootlib/bootlib.c $(find tests -name '*.c') -- -std={{ C_STD }} -Iinclude {{ SRC_INCS }} -Ivendor/munit -Ivendor/bootlib -include bootlib.h
+    clang-tidy $(find src -name '*.c') vendor/bootlib/bootlib.c $(find tests -name '*.c') -- -std={{ C_STD }} {{ SRC_INCS }}-Ivendor/munit -Ivendor/bootlib -include bootlib.h
 
 # Synchronize the roadmap index and Mermaid dependency graph
 update-dag:
@@ -262,19 +262,19 @@ lint-resources:
 
 # Search Library Genesis for a book not yet in resources/
 libgen-search query limit="5":
-    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py search "{{ query }}" --limit {{ limit }}
+    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py search {{ quote(query) }} --limit {{ quote(limit) }}
 
 # Download a new book to resources/ and register it in resources/references.bib
 libgen-download query format="pdf":
-    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py download "{{ query }}" --preferred-format {{ format }}
+    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py download {{ quote(query) }} --preferred-format {{ quote(format) }}
 
 # Index textbooks in resources/ into local LanceDB vector database
 rag-index book="":
-    uv run python scripts/resources_rag/rag.py index {{ if book != "" { "--book " + book } else { "" } }}
+    uv run python scripts/resources_rag/rag.py index {{ if book != "" { "--book " + quote(book) } else { "" } }}
 
 # Perform semantic search across indexed literature
 rag-search query book="" limit="5":
-    uv run python scripts/resources_rag/rag.py search "{{ query }}" {{ if book != "" { "--book " + book } else { "" } }} --limit {{ limit }}
+    uv run python scripts/resources_rag/rag.py search {{ quote(query) }} {{ if book != "" { "--book " + quote(book) } else { "" } }} --limit {{ quote(limit) }}
 
 # Show statistics of indexed literature in LanceDB
 rag-stats:
@@ -282,24 +282,25 @@ rag-stats:
 
 # Inspect exact memory layout, field offsets, and padding holes of a C struct
 struct-layout name file="src/vm_objects/object.c":
-    uv run python scripts/struct_layout.py inspect "{{ name }}" --file "{{ file }}"
+    uv run python scripts/struct_layout.py inspect {{ quote(name) }} --file {{ quote(file) }}
 
 # Compile C code snippet on Compiler Explorer (Godbolt) and display machine assembly
 godbolt code compiler="cclang1810" options="-O3 -std=c17":
-    uv run python scripts/godbolt.py "{{ code }}" --compiler "{{ compiler }}" --options "{{ options }}"
+    uv run python scripts/godbolt.py {{ quote(code) }} --compiler {{ quote(compiler) }} --options {{ quote(options) }}
 
 # View lines from canonical CPython runtime source code
 cpython-view file start="1" end="80":
-    uv run python scripts/cpython_explorer.py view "{{ file }}" --start {{ start }} --end {{ end }}
+    uv run python scripts/cpython_explorer.py view {{ quote(file) }} --start {{ quote(start) }} --end {{ quote(end) }}
 
 # Search keyword or symbol in canonical CPython source code
 cpython-search query file="tuple":
-    uv run python scripts/cpython_explorer.py search "{{ query }}" --file "{{ file }}"
+    uv run python scripts/cpython_explorer.py search {{ quote(query) }} --file {{ quote(file) }}
 
-# Run static analysis and formatting checks (compiler warnings, clang-tidy, docstrings, headers, roadmap, resources, Python, Markdown, and justfile)
-lint: lint-c-warnings lint-c lint-docs lint-header-dag lint-headers-standalone lint-roadmap lint-resources lint-py lint-md format-just-check
+# Run static analysis and formatting checks across all languages and project invariants
+lint: lint-c-warnings lint-c lint-docs lint-header-dag lint-headers-standalone lint-roadmap lint-resources lint-py lint-md format-check
 
 # Install development dependencies via Homebrew Brewfile (macOS)
+[macos]
 install-deps:
     brew bundle
 
@@ -308,8 +309,8 @@ install-deps:
 bench-objs: mkdir-bin
     {{ BENCH_CC }} {{ BENCH_CFLAGS }} -DBOOTLIB_NO_OVERRIDE -c vendor/bootlib/bootlib.c -o {{ BIN_DIR }}/bench_bootlib.o
     @set -e; for f in $(find src -name '*.c' ! -name 'main.c'); do \
-        base=$(basename "$f" .c); \
-        {{ BENCH_CC }} {{ BENCH_CFLAGS }} -DBOOTLIB_NO_OVERRIDE -c "$f" -o "{{ BIN_DIR }}/bench_${base}.o"; \
+        obj=$(printf '%s' "$f" | sed 's|\.c$||;s|/|_|g'); \
+        {{ BENCH_CC }} {{ BENCH_CFLAGS }} -DBOOTLIB_NO_OVERRIDE -c "$f" -o "{{ BIN_DIR }}/bench_${obj}.o"; \
     done
 
 # Compile benchmark runner binary

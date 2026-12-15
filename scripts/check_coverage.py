@@ -55,7 +55,14 @@ def main() -> int:
         print("No runtime sources found.")
         return 1
     command = ["xcrun", "llvm-cov", "gcov"] if shutil.which("xcrun") else ["gcov"]
-    objects = [str(ROOT / "bin" / f"{source.stem}.o") for source in sorted(sources)]
+    objects = [
+        str(
+            ROOT
+            / "bin"
+            / f"{source.relative_to(ROOT).with_suffix('').as_posix().replace('/', '_')}.o"
+        )
+        for source in sorted(sources)
+    ]
     with TemporaryDirectory(prefix="trash-gather-coverage-") as tmp:
         directory = Path(tmp)
         (directory / "src").symlink_to(ROOT / "src", target_is_directory=True)

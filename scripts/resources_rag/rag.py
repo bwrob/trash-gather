@@ -127,8 +127,8 @@ def index(
         return
 
     typer.secho(f"Persisting {len(all_records)} vectors into LanceDB...", fg=typer.colors.CYAN)
-    target_slug = files[0].stem if book and files else None
-    persist_records(db, all_records, book, target_slug)
+    target_slugs = [f.stem for f in files] if book and files else None
+    persist_records(db, all_records, book, target_slugs)
 
     typer.secho(
         f"✅ Indexing complete! Indexed {len(files)} books ({len(all_records)} chunks).",

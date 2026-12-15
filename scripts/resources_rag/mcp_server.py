@@ -111,6 +111,24 @@ def search_literature(query: str, book: str = "", limit: int = 5) -> str:
     return "\n".join(output_lines)
 
 
+BOOK_EXTENSIONS = {".pdf", ".epub", ".djvu"}
+
+
+def _find_book_file(book_slug: str) -> Path | None:
+    """Find the first book file in resources/ matching book_slug (case-insensitive)."""
+    if not RESOURCES_DIR.is_dir():
+        return None
+    slug_lower = book_slug.lower()
+    for entry in sorted(RESOURCES_DIR.iterdir()):
+        if (
+            entry.is_file()
+            and entry.suffix.lower() in BOOK_EXTENSIONS
+            and slug_lower in entry.name.lower()
+        ):
+            return entry
+    return None
+
+
 @mcp.tool()
 def get_book_page(book_slug: str, page_number: int) -> str:
     """Retrieve the full text of a specific page from a textbook in resources/.
@@ -122,21 +140,15 @@ def get_book_page(book_slug: str, page_number: int) -> str:
     Returns:
         The extracted plain text of that page.
     """
-    target_file: Path | None = None
-    for entry in RESOURCES_DIR.iterdir():
-        if entry.is_file() and book_slug.lower() in entry.name.lower():
-            target_file = entry
-            break
-
+    target_file = _find_book_file(book_slug)
     if target_file is None:
         return f"Error: No literature file found matching slug '{book_slug}' in resources/."
 
     try:
-        doc = pymupdf.open(target_file)
-        if page_number < 1 or page_number > len(doc):
-            return f"Error: Page {page_number} is out of bounds (book has {len(doc)} pages)."
-        page_text = str(doc[page_number - 1].get_text())
-        doc.close()
+        with pymupdf.open(target_file) as doc:
+            if page_number < 1 or page_number > len(doc):
+                return f"Error: Page {page_number} is out of bounds (book has {len(doc)} pages)."
+            page_text = str(doc[page_number - 1].get_text())
         if not page_text.strip():
             return f"[Page {page_number} of {target_file.name} appears to be empty or image-only]"
         return f"### {target_file.name} (Page {page_number})\n\n{page_text}"
@@ -164,12 +176,11 @@ def list_literature_books() -> str:
     ]
 
     for entry in sorted(RESOURCES_DIR.iterdir()):
-        if entry.is_file() and entry.suffix.lower() in {".pdf", ".epub", ".djvu"}:
+        if entry.is_file() and entry.suffix.lower() in BOOK_EXTENSIONS:
             meta = resolve_book_metadata(entry, catalog)
             try:
-                doc = pymupdf.open(entry)
-                pages = str(len(doc))
-                doc.close()
+                with pymupdf.open(entry) as doc:
+                    pages = str(len(doc))
             except Exception:  # noqa: BLE001
                 pages = "N/A"
             lines.append(f"| **{meta.display_name}** | `{entry.name}` | {pages} | {entry.suffix} |")
@@ -188,19 +199,13 @@ def get_book_toc(book_slug: str) -> str:
     Returns:
         Markdown-formatted list of chapters, sections, and page numbers.
     """
-    target_file: Path | None = None
-    for entry in RESOURCES_DIR.iterdir():
-        if entry.is_file() and book_slug.lower() in entry.name.lower():
-            target_file = entry
-            break
-
+    target_file = _find_book_file(book_slug)
     if target_file is None:
         return f"Error: No literature file found matching slug '{book_slug}' in resources/."
 
     try:
-        doc = pymupdf.open(target_file)
-        raw_toc = doc.get_toc()
-        doc.close()
+        with pymupdf.open(target_file) as doc:
+            raw_toc = doc.get_toc()
         if not raw_toc:
             return f"No Table of Contents (TOC) metadata found in {target_file.name}."
 
