@@ -8,9 +8,9 @@
 
 extern "C"
 {
-#include "object.h"
-#include "stack.h"
-#include "vm.h"
+#include "vm/stack.h"
+#include "vm/vm.h"
+#include "vm_objects/object.h"
 }
 
 /**

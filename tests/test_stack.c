@@ -6,7 +6,7 @@
 
 #include "bootlib.h"
 #include "munit.h"
-#include "stack.h"
+#include "vm/stack.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -71,6 +71,7 @@ munit_case(
     {
         vm_stack_t *s = stack_new(0);
         assert_null(s);
+        assert_null(stack_new(SIZE_MAX));
         assert(boot_all_freed());
     }
 );
@@ -157,6 +158,7 @@ munit_case(
         assert_int(s->count, ==, 0, "No elements in the stack yet");
         assert_ptr_not_null(s->data, "Allocates the stack data");
 
+        size_t reallocs_before = boot_realloc_count();
         int a = 1;
 
         stack_push(s, &a);
@@ -166,15 +168,32 @@ munit_case(
         assert_int(s->count, ==, 2, "2 elements in the stack");
 
         stack_push(s, &a);
-        assert_int(s->capacity, ==, 4, "Capacity is doubled");
+        assert_int(s->capacity, ==, 8, "Capacity grows to MIN_CAPACITY (8)");
         assert_int(s->count, ==, 3, "3 elements in the stack");
 
         assert_size(
-            boot_last_realloc_size(), ==, 4 * sizeof(void *),
-            "realloc requested correct size"
+            boot_last_realloc_size(), ==, 8 * sizeof(void *),
+            "realloc requested MIN_CAPACITY size"
+        );
+        assert_size(
+            boot_realloc_count() - reallocs_before, ==, 1,
+            "Must reallocate once on first growth"
         );
 
-        assert_int_equal(boot_realloc_count(), 1, "Must reallocate memory for stack");
+        for (int i = 3; i < 9; i++)
+        {
+            assert_true(stack_push(s, &a));
+        }
+        assert_int(s->capacity, ==, 16, "Capacity doubles from 8 to 16");
+        assert_int(s->count, ==, 9, "9 elements in the stack");
+        assert_size(
+            boot_last_realloc_size(), ==, 16 * sizeof(void *),
+            "realloc requested doubled size"
+        );
+        assert_size(
+            boot_realloc_count() - reallocs_before, ==, 2,
+            "Must reallocate twice total across both growths"
+        );
 
         stack_free(s);
         assert(boot_all_freed());
@@ -199,7 +218,7 @@ munit_case(
         stack_push(s, &two);
         stack_push(s, &three);
 
-        assert_int(s->capacity, ==, 4, "Capacity is doubled");
+        assert_int(s->capacity, ==, 8, "Capacity grows to MIN_CAPACITY (8)");
         assert_int(s->count, ==, 3, "3 elements in the stack");
         assert_ptr_equal(s->data[0], &one, "first element is preserved");
         assert_ptr_equal(s->data[1], &two, "second element is preserved");
@@ -235,7 +254,7 @@ munit_case(
         assert_int(s->count, ==, 2, "2 elements in the stack");
 
         stack_push(s, &three);
-        assert_int(s->capacity, ==, 4, "Capacity is doubled");
+        assert_int(s->capacity, ==, 8, "Capacity grows to MIN_CAPACITY (8)");
         assert_int(s->count, ==, 3, "3 elements in the stack");
 
         int *popped = stack_pop(s);

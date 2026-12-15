@@ -24,7 +24,7 @@ WORKSPACE_ROOT: Path = Path(__file__).resolve().parent.parent
 
 def get_include_flags() -> list[str]:
     """Return clang include flags for the workspace."""
-    inc_dirs = ["include", "src", "src/vm", "src/vm_objects", "vendor/munit", "vendor/bootlib"]
+    inc_dirs = ["include", "src", "vendor/munit", "vendor/bootlib"]
     flags: list[str] = []
     for d in inc_dirs:
         p = WORKSPACE_ROOT / d

@@ -19,9 +19,9 @@ app = typer.Typer(
 
 
 def _get_src_inc_flags() -> list[str]:
-    """Return -I flags for src and all of its subdirectories."""
+    """Return the root -Isrc flag."""
     workspace_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    return [f"-I{d[0]}" for d in sorted(os.walk(os.path.join(workspace_root, "src")))]
+    return [f"-I{os.path.join(workspace_root, 'src')}"]
 
 
 def _run_clang_c(c_files: list[str]) -> int:

@@ -1,6 +1,6 @@
 #include "vm/stack.h"
 
-#include "munit.h"
+#include "utils/memory.h"
 
 #include <stdio.h>
 
@@ -9,14 +9,17 @@ bool stack_push(
     void *obj
 )
 {
+    // Double the stack size if at capacity.
     if (stack->count == stack->capacity)
     {
-        int new_capacity = stack->capacity * 2;
-        void *new_data = realloc(stack->data, stack->capacity * 2 * sizeof(void *));
+
+        size_t new_capacity = mem_grow_capacity(stack->capacity);
+        void *new_data = mem_realloc_array(stack->data, new_capacity, sizeof(void *));
         if (new_data == NULL)
         {
             return false;
         }
+
         stack->data = new_data;
         stack->capacity = new_capacity;
     }
@@ -92,7 +95,7 @@ vm_stack_t *stack_new(
     }
     stack->count = 0;
     stack->capacity = capacity;
-    stack->data = malloc(stack->capacity * sizeof(void *));
+    stack->data = mem_realloc_array(NULL, stack->capacity, sizeof(void *));
 
     if (stack->data == NULL)
     {

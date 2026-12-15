@@ -1,7 +1,7 @@
 #pragma once
 
-#include "list.h"
-#include "tuple.h"
+#include "vm_objects/list.h"
+#include "vm_objects/tuple.h"
 
 #include <stdbool.h>
 #include <stddef.h>

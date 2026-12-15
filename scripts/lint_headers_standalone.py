@@ -9,7 +9,6 @@ and do not rely on implicit inclusion order from translation units.
 
 from __future__ import annotations
 
-import os
 import subprocess
 from pathlib import Path
 from typing import Annotated
@@ -24,17 +23,13 @@ app = typer.Typer(
 
 
 def _get_src_inc_flags(repo_root: Path) -> list[str]:
-    """Return -I flags for include/, src/, and all nested subdirectories."""
+    """Return -I flags for include/ and src/."""
     flags: list[str] = []
-    include_dir = repo_root / "include"
-    if include_dir.exists():
-        flags.append(f"-I{include_dir}")
-
-    src_dir = repo_root / "src"
-    if src_dir.exists():
-        for root, _, _ in os.walk(src_dir):
-            flags.append(f"-I{root}")
-    return sorted(flags)
+    for name in ("include", "src"):
+        inc_dir = repo_root / name
+        if inc_dir.exists():
+            flags.append(f"-I{inc_dir}")
+    return flags
 
 
 def check_header(header_path: Path, inc_flags: list[str], c_std: str) -> bool:

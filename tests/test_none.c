@@ -5,11 +5,11 @@
  */
 
 #include "bootlib.h"
-#include "list.h"
 #include "munit.h"
-#include "object.h"
-#include "tuple.h"
-#include "vm.h"
+#include "vm/vm.h"
+#include "vm_objects/list.h"
+#include "vm_objects/object.h"
+#include "vm_objects/tuple.h"
 
 #include <stdio.h>
 #include <stdlib.h>

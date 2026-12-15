@@ -11,8 +11,6 @@ typedef struct Stack
     void **data;
 } vm_stack_t;
 
-#define vm_stack_t vm_stack_t
-
 vm_stack_t *stack_new(
     size_t capacity
 );

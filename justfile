@@ -5,7 +5,7 @@ default: test
 # ==============================================================================
 # Dynamically discover all include directories in src/
 
-SRC_INCS := `find src -type d | sort | sed 's|^|-I|' | tr '\n' ' '`
+SRC_INCS := "-Isrc "
 
 # Language Standards
 

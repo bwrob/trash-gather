@@ -1,6 +1,6 @@
-#include "list.h"
+#include "vm_objects/list.h"
 
-#include "object.h"
+#include "vm_objects/object.h"
 
 #include <stdint.h>
 #include <stdlib.h>

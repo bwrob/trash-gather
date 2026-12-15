@@ -1,7 +1,8 @@
-#include "tuple.h"
+#include "vm_objects/tuple.h"
 
-#include "object.h"
-#include "vm.h"
+#include "utils/memory.h"
+#include "vm/vm.h"
+#include "vm_objects/object.h"
 
 static object_t *tuple_new_obj(
     size_t tuple_size
@@ -134,7 +135,7 @@ object_t *tuple_add(
         return tuple_new_0();
     }
 
-    object_t **added_objects = malloc(sizeof(object_t *) * a_len);
+    object_t **added_objects = mem_realloc_array(NULL, sizeof(object_t *), a_len);
     if (added_objects == NULL)
     {
         return NULL;
