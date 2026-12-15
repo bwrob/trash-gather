@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 3 / 5\
 **Focus:** Build a persistent worker thread pool (`vm_pool_t`) where each worker thread maintains a dedicated, isolated VM instance, dispatching tasks through a thread-safe queue and collecting garbage locally.\
-**Prerequisites:** [Isolated Worker Thread & Thread-Local VM](99d514b_isolated_worker_thread.md), [Thread-Safe Task Queue (Mutex & Condvar)](714027a_thread_safe_task_queue.md)
+**Prerequisites:** [Thread-Safe Task Queue (Mutex & Condvar)](714027a_thread_safe_task_queue.md)
 
 ______
 
@@ -16,7 +16,7 @@ ______
    3. Provide a task submission interface (`vm_pool_submit`) pushing jobs to an internal `task_queue_t`.
    4. Establish an independent GC cadence per worker: each thread runs mark-and-sweep cycle collection locally between task executions without stalling sibling workers.
    5. Implement a robust shutdown and cleanup sequence (`vm_pool_shutdown`, `vm_pool_free`) that flushes remaining queue tasks, signals workers, joins all threads, destroys all worker VMs, and verifies zero memory leaks.
-2. **Scope Boundaries**:
+2. **Scope Boundaries**: This milestone uses the worker backend introduced earlier. Keep the runtime core independent of that backend.
    1. Dynamic object marshaling across worker heaps is deferred to Milestone `dac4aea`. Tasks operate on plain C scalar or pointer payloads.
    2. Dynamic worker auto-scaling and thread affinity pinning are out of scope.
 

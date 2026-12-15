@@ -11,7 +11,7 @@ ______
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**: Update `list_get()`, `list_set()`, and `tuple_get()` to accept signed integer indices (`int64_t`), allowing negative indices where `-1` maps to the last element, `-2` to the second-to-last, etc.
-1. **Scope Boundaries**: Full slice syntax (`seq[start:stop:step]`) is deferred to Milestone 11 (Dynamic Slices).
+1. **Scope Boundaries**: Full slice syntax belongs to the [sequence view milestone](c44db02_dynamic_slices_and_byte_buffers.md). If list mutations are already available, apply the agreed signed-index contract to them in a follow-up micro-loop.
 
 ______
 
@@ -40,7 +40,7 @@ ______
 
 1. **Underlying Theory**: Signed vs unsigned integer representation in C (two's complement); integer overflow and underflow vulnerabilities; arithmetic promotion rules.
 1. **Socratic Inquiries**:
-   - In C, what happens if you compare a negative signed integer (`int64_t index = -1`) directly with an unsigned `size_t size = 5`? Why does `-1` implicitly convert to a massive positive number (`SIZE_MAX`)?
+   - In C, what happens if you compare a negative signed integer (`int64_t index = -1`) directly with an unsigned `size_t size = 5`? Which common type do C’s usual arithmetic conversions select on your target? How could a different width change that result?
    - How can you safely convert a signed negative offset without triggering integer underflow if `index == INT64_MIN`?
    - Why do Python programmers consider `seq[-1]` an essential language idiom?
 1. **Failure Modes & Pitfalls**: Implicit unsigned conversion causing wild out-of-bounds heap reads; buffer overruns on negative write operations; off-by-one errors on boundary indices `0` and `-size`.
@@ -50,15 +50,15 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Update function declarations in `src/object.h`:
+   - Update function declarations in `src/vm_objects/object.h`:
      - `bool list_set(object_t *list, int64_t index, object_t *value);`
      - `object_t *list_get(object_t *list, int64_t index);`
      - `object_t *tuple_get(object_t *tuple, int64_t index);`
-   - Implement index normalization helper `static bool normalize_index(int64_t index, size_t size, size_t *out_idx)` in `src/object.c`.
-   - Update accessor implementations in `src/object.c` using the normalization helper.
+   - Implement index normalization helper `static bool normalize_index(int64_t index, size_t size, size_t *out_idx)` in `src/vm_objects/object.c`.
+   - Update accessor implementations in `src/vm_objects/object.c` using the normalization helper.
    - Add comprehensive unit tests in `tests/test_object.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_object.c`
 
 ______

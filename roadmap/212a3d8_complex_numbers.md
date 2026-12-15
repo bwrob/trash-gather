@@ -101,19 +101,18 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Add `COMPLEX` to `object_kind_t` enum in `src/object.h`.
-   - Define `complex_t` struct and add `complex_t v_complex;` to `object_data_t` union in `src/object.h`.
-   - Declare `object_t *new_complex(double real, double imag);` in `src/new.h`.
-   - Declare `double complex_real(const object_t *obj);`, `double complex_imag(const object_t *obj);`, and `object_t *complex_conjugate(const object_t *obj);` in `src/object.h`.
-   - Implement `new_complex()` in `src/new.c`.
-   - Implement component accessors and `complex_conjugate()` in `src/object.c`.
-   - Update `add()` in `src/object.c` with bidirectional dispatch across `INTEGER`, `FLOAT`, and `COMPLEX`.
-   - Update `multiply()` in `src/object.c` to support complex arithmetic with scalars and complex operands.
-   - Update `object_is_truthy()` in `src/object.c` to evaluate complex numbers.
+   - Add `COMPLEX` to `object_kind_t` enum in `src/vm_objects/object.h`.
+   - Define `complex_t` struct and add `complex_t v_complex;` to `object_data_t` union in `src/vm_objects/object.h`.
+   - Declare `object_t *new_complex(double real, double imag);` in `src/vm_objects/object.h`.
+   - Declare `double complex_real(const object_t *obj);`, `double complex_imag(const object_t *obj);`, and `object_t *complex_conjugate(const object_t *obj);` in `src/vm_objects/object.h`.
+   - Implement `new_complex()` in `src/vm_objects/object.c`.
+   - Implement component accessors and `complex_conjugate()` in `src/vm_objects/object.c`.
+   - Update `add()` in `src/vm_objects/object.c` with bidirectional dispatch across `INTEGER`, `FLOAT`, and `COMPLEX`.
+   - Update `multiply()` in `src/vm_objects/object.c` to support complex arithmetic with scalars and complex operands.
+   - Update `object_is_truthy()` in `src/vm_objects/object.c` to evaluate complex numbers.
    - Add comprehensive unit tests in `tests/test_object.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_object.c`
 
 ______

@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 1 / 5\
 **Focus:** Implement immortal boolean singleton objects (`True` and `False`), protect them from GC deallocation, introduce polymorphic truthiness evaluation (`object_is_truthy`, `object_to_bool`), and implement short-circuiting iteration predicates (`object_all`, `object_any`).\
-**Prerequisites:** [The None Immortal Singleton Object](fc1cc81_none_immortal_singleton.md), [Polymorphic Sequence Length Protocol](b81f9a7_polymorphic_sequence_length.md)
+**Prerequisites:** [The `None` Immortal Singleton Object](fc1cc81_none_immortal_singleton.md), [Polymorphic Sequence Length Protocol](b81f9a7_polymorphic_sequence_length.md)
 
 ______
 
@@ -115,20 +115,20 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Extend `object_kind_t` in `src/object.h` with `OBJ_BOOLEAN`.
+   - Extend `object_kind_t` in `src/vm_objects/object.h` with `OBJ_BOOLEAN`.
    - Add boolean value field to `object_t` union payload: `bool bool_value;`.
-   - Add `true_object` and `false_object` pointers to `vm_t` in `src/vm.h`.
-   - Allocate and initialize both singletons in `vm_new()` (`src/vm.c`).
-   - Update `object_decref()` (`src/object.c`) and sweep collection (`src/gc.c`) to respect singleton immortality.
-   - Implement `bool object_is_truthy(const object_t *obj)` in `src/object.c`.
-   - Implement `object_t *object_to_bool(vm_t *vm, const object_t *obj)` in `src/object.c`.
-   - Implement `bool object_all(const object_t *iterable)` and `bool object_any(const object_t *iterable)` in `src/object.c`.
-   - Implement `object_t *vm_all(vm_t *vm, const object_t *iterable)` and `object_t *vm_any(vm_t *vm, const object_t *iterable)` returning boolean singletons in `src/vm.c`.
-   - Free both singletons cleanly inside `vm_free()` (`src/vm.c`).
+   - Add `true_object` and `false_object` pointers to `vm_t` in `src/vm/vm.h`.
+   - Allocate and initialize both singletons in `vm_new()` (`src/vm/vm.c`).
+   - Update `object_decref()` (`src/vm_objects/object.c`) and sweep collection (`src/gc.c`) to respect singleton immortality.
+   - Implement `bool object_is_truthy(const object_t *obj)` in `src/vm_objects/object.c`.
+   - Implement `object_t *object_to_bool(vm_t *vm, const object_t *obj)` in `src/vm_objects/object.c`.
+   - Implement `bool object_all(const object_t *iterable)` and `bool object_any(const object_t *iterable)` in `src/vm_objects/object.c`.
+   - Implement `object_t *vm_all(vm_t *vm, const object_t *iterable)` and `object_t *vm_any(vm_t *vm, const object_t *iterable)` returning boolean singletons in `src/vm/vm.c`.
+   - Free both singletons cleanly inside `vm_free()` (`src/vm/vm.c`).
    - Add thorough unit and adversarial test suites in `tests/test_object.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/vm.h`, `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.h`, `src/vm/vm.c`
    - `src/gc.c`
    - `tests/test_object.c`
 

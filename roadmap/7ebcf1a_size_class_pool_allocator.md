@@ -3,7 +3,7 @@
 **ID:** `7ebcf1a`\
 **Status:** Planned\
 **Difficulty:** 3 / 5\
-**Focus:** Implement a multi-size-class pool allocator (PyMalloc Lite) that categorizes small allocations (16–256 bytes) into discrete size classes and dedicated 4 KB pools, falling back to system malloc for larger requests.\
+**Focus:** Implement a multi-size-class pool allocator (PyMalloc Lite) that categorizes small allocations (16–256 bytes) into discrete size classes and dedicated 4 KiB allocator pools, falling back to system malloc for larger requests.\
 **Prerequisites:** [Multi-Arena Dynamic Chaining & VM Runtime Integration](f682854_multi_arena_slab_chaining.md)
 
 ______
@@ -13,7 +13,7 @@ ______
 1. **Primary Goals**:
    1. Expand beyond uniform objects to support arbitrary small-sized allocations (16 to 256 bytes), serving variable payloads like small tuples, string buffers, and list element arrays.
    1. Establish discrete size classes in powers of 2 or 16-byte steps: 16, 32, 48, 64, 96, 128, 192, 256 bytes.
-   1. Divide 64 KB arenas into 4 KB pools, where each pool is assigned dynamically to a single size class on demand.
+   1. Divide 64 KiB arenas into 4 KiB allocator pools, independent of OS page size, where each pool is assigned dynamically to a single size class on demand.
    1. Implement sized allocation and deallocation: `pool_alloc(size)` and `pool_free(ptr, size)`.
    1. Fallback mechanism: any allocation request $> 256$ bytes delegates directly to system `malloc()` and `free()`.
 1. **Scope Boundaries**:
@@ -94,10 +94,10 @@ ______
    1. Implement size class mapping function `size_to_class(size_t size)`.
    1. Implement pool carving from 64 KB arenas and initial block bump allocation.
    1. Implement `pool_alloc(size)` and `pool_free(ptr, size)` with $> 256$ byte fallback.
-   1. Wire `tuple_t`, `list_t`, and string payload allocations in `src/new.c` and `src/object.c` through the pool allocator.
+   1. Wire `tuple_t`, `list_t`, and string payload allocations in `src/vm_objects/object.c` and `src/vm_objects/object.c` through the pool allocator.
 1. **File Touchpoints**:
    - `src/pool.h`, `src/pool.c`: Multi-size-class pool allocator implementation.
-   - `src/new.c`, `src/object.c`: Variable payload allocation routing.
+   - `src/vm_objects/object.c`, `src/vm_objects/object.c`: Variable payload allocation routing.
    - `tests/test_pool.c`: Unit and stress tests across all size classes.
 
 ______

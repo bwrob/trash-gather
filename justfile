@@ -226,7 +226,7 @@ lint-c-warnings:
 lint-c:
     clang-tidy $(find src -name '*.c') vendor/bootlib/bootlib.c $(find tests -name '*.c') -- -std={{ C_STD }} -Iinclude {{ SRC_INCS }} -Ivendor/munit -Ivendor/bootlib -include bootlib.h
 
-# Update Mermaid DAG in roadmap/README.md with transitive reduction
+# Synchronize the roadmap index and Mermaid dependency graph
 update-dag:
     uv run python scripts/generate_roadmap_dag.py
 
@@ -249,11 +249,12 @@ lint-headers-standalone:
 
 # Validate roadmap milestone hash IDs, DAG consistency, and markdown links
 lint-roadmap:
+    uv run --directory scripts python -m unittest -q test_roadmap
     uv run python scripts/lint_roadmap.py
 
 # Scaffold a new roadmap milestone writeup from template
 new-milestone slug title="" difficulty="3":
-    uv run python scripts/new_milestone.py {{ slug }} "{{ title }}" --difficulty {{ difficulty }}
+    uv run python scripts/new_milestone.py --difficulty {{ quote(difficulty) }} -- {{ quote(slug) }} {{ quote(title) }}
 
 # Validate parity between resources directory and references.bib
 lint-resources:

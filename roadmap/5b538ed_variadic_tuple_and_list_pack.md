@@ -56,14 +56,14 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Include `<stdarg.h>` in `src/new.h` and `src/new.c`.
-   - Declare `object_t *tuple_new_pack(size_t count, ...);` and `object_t *list_new_pack(size_t count, ...);` in `src/new.h`.
-   - Implement `tuple_new_pack` in `src/new.c` using `va_start`, looping `count` times with `va_arg(args, object_t*)`, and concluding with `va_end`.
-   - Implement `list_new_pack` in `src/new.c` similarly.
+   - Include `<stdarg.h>` in `src/vm_objects/tuple.h` and `src/vm_objects/tuple.c`.
+   - Declare `object_t *tuple_new_pack(size_t count, ...);` and `object_t *list_new_pack(size_t count, ...);` in `src/vm_objects/tuple.h`.
+   - Implement `tuple_new_pack` in `src/vm_objects/tuple.c` using `va_start`, looping `count` times with `va_arg(args, object_t*)`, and concluding with `va_end`.
+   - Implement `list_new_pack` in `src/vm_objects/tuple.c` similarly.
    - Refactor `tuple_new_1`, `tuple_new_2`, and `tuple_new_3` to delegate to `tuple_new_pack`.
    - Add unit tests in `tests/test_tuple.c` testing packs of size 0, 1, 5, and 10.
 1. **File Touchpoints**:
-   - `src/new.h`, `src/new.c`
+   - `src/vm_objects/tuple.h`, `src/vm_objects/tuple.c` and the [list module](../src/vm_objects/list.c)
    - `tests/test_tuple.c`
 
 ______

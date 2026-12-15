@@ -23,7 +23,7 @@ ______
 ## Phase 2: Status Update
 
 1. Set `**Status:** In Progress` in `roadmap/<hash>_<slug>.md`.
-1. Update the entry in `roadmap/README.md` to `⏳ In Progress` and set its Mermaid node class to `:::inProgress`.
+1. Run `just update-dag` to refresh the index and Mermaid status from the milestone file.
 1. Run `just lint-roadmap` to verify links and DAG consistency.
 
 ______

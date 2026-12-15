@@ -17,7 +17,7 @@ ______
      - `typedef void (*destructor_func_t)(object_t *obj);`
    - Define `type_spec_t` containing type metadata (`const char *name`, method slots `tp_add`, `tp_mul`, `tp_len`, `tp_dealloc`).
    - Create a static array of type descriptors indexed by `object_kind_t`.
-   - Refactor `object_add`, `object_len`, and `object_free_payload` to dispatch directly through the type descriptor table, eliminating repetitive `switch` statements.
+   - Refactor `object_add`, `object_mul`, `object_len`, and `object_free_payload` to dispatch directly through the type descriptor table, eliminating repetitive `switch` statements.
 1. **Scope Boundaries**:
    - Dynamic user-defined classes are deferred to Tier 5.
    - Offset-0 base struct embedding is handled in Milestone `222f6ce_cpython_offset0_hierarchy.md`.
@@ -67,13 +67,13 @@ ______
 1. **Step-by-Step Execution Sequence**:
    - Define callback function pointer typedefs in `src/type.h`.
    - Define `struct TypeSpec` (`type_spec_t`) in `src/type.h`.
-   - Create `src/type.c` with the static table of type descriptors for all existing kinds (`INTEGER`, `FLOAT`, `STRING`, `TUPLE`, `LIST`, `NONE`, `BOOL`).
+   - Create `src/type.c` with the static table of type descriptors for the kinds present when this milestone begins.
    - Implement `const type_spec_t *type_spec_get(object_kind_t kind);` in `src/type.c`.
-   - Refactor `object_add`, `object_mul`, and `object_len` in `src/object.c` to look up the type spec and invoke the slot function pointer.
+   - Refactor `object_add`, `object_mul`, and `object_len` in `src/vm_objects/object.c` to look up the type spec and invoke the slot function pointer.
    - Add unit tests in `tests/test_type.c` testing vtable dispatch and unsupported operation error returns.
 1. **File Touchpoints**:
    - `src/type.h`, `src/type.c`
-   - `src/object.h`, `src/object.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_type.c`
 
 ______

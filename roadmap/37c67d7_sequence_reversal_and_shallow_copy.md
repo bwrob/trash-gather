@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 1 / 5\
 **Focus:** Implement in-place sequence reversal (`list_reverse`) and shallow container cloning (`tuple_copy`, `list_copy`), mastering two-pointer in-place pointer swapping and reference count propagation.\
-**Prerequisites:** [Polymorphic Sequence Length Protocol](b81f9a7_polymorphic_sequence_length.md), [Dynamic Resizable List Mutations](d7b5feb_dynamic_resizable_list.md)
+**Prerequisites:** [Dynamic Resizable List Mutations](d7b5feb_dynamic_resizable_list.md)
 
 ______
 
@@ -90,14 +90,14 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   1. Declare `list_reverse`, `list_copy`, and `tuple_copy` in `src/object.h`.
-   2. Implement `list_reverse(object_t *list)` in `src/object.c` using symmetric pointer swapping.
-   3. Implement `list_copy(object_t *list)` in `src/object.c` with allocation failure rollback.
-   4. Implement `tuple_copy(object_t *tuple)` in `src/object.c` implementing the immutable pointer reuse fast path.
+   1. Declare `list_reverse`, `list_copy`, and `tuple_copy` in `src/vm_objects/object.h`.
+   2. Implement `list_reverse(object_t *list)` in `src/vm_objects/object.c` using symmetric pointer swapping.
+   3. Implement `list_copy(object_t *list)` in `src/vm_objects/object.c` with allocation failure rollback.
+   4. Implement `tuple_copy(object_t *tuple)` in `src/vm_objects/object.c` implementing the immutable pointer reuse fast path.
    5. Author comprehensive unit tests in `tests/test_object.c`.
 2. **File Touchpoints**:
-   1. `src/object.h`
-   2. `src/object.c`
+   1. `src/vm_objects/object.h`
+   2. `src/vm_objects/object.c`
    3. `tests/test_object.c`
 
 ______

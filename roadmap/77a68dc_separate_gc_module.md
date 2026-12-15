@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 1 / 5\
 **Focus:** Decouple cyclic mark-and-sweep garbage collection routines into a dedicated `gc.h` and `gc.c` module, separating memory reclamation mechanics from virtual machine runtime state and execution frame management.\
-**Prerequisites:** [Hybrid GC Runtime](393f420_hybrid_gc_runtime.md)
+**Prerequisites:** [Hybrid Reference Counting & Cycle Collection Runtime](393f420_hybrid_gc_runtime.md)
 
 ______
 

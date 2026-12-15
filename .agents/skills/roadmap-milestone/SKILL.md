@@ -32,7 +32,7 @@ ______
    - Assign an accurate **Difficulty Level** from `1 / 5` (entry) to `5 / 5` (expert).
    - Place the milestone into its matching difficulty tier in `roadmap/README.md`.
    - Determine its exact prerequisite foundations (what concepts and runtime invariants must exist before this goal is approachable?).
-   - Position the node in the Mermaid DAG in `roadmap/README.md` and run `just update-dag` to synchronize transitively reduced dependency edges automatically.
+   - Place the index entry and Mermaid node in the matching tier in `roadmap/README.md`, with the entry after its prerequisites. Run `just update-dag` to synchronize the derived fields and dependency edges.
    - Maintain a gentle learning slope, ensuring complexity advances incrementally without overwhelming jumps in abstraction.
 1. **Enumerated Progression**: Roadmaps must always use enumerated lists (`1.`, `2.`, `3.`), never unstructured bullet points. Learning systems programming requires a clear, ordered sequence of operations.
 1. **Small, Verifiable Steps**: Each milestone must be small enough to implement and verify within a single focused session.
@@ -49,14 +49,14 @@ ______
    - **Order Decoupling**: Sequence order lives exclusively in `roadmap/README.md` and the root `README.md`. Writeup filenames and titles never hardcode milestone sequence numbers, making reordering and inserting friction-free.
 1. **Milestone metadata and roadmap index**:
    - Each milestone file owns its status and prerequisite links.
-   - `roadmap/README.md` defines the display order and tier placement. Mirror milestone statuses and prerequisites in its index and Mermaid diagram.
+   - `roadmap/README.md` defines the display order, tier placement, and short Mermaid labels. Use `just update-dag` to regenerate the index metadata, Mermaid status classes, and prerequisite edges from milestone files.
    - Every milestone is cataloged with its title, persistent hash ID, status (`✅ Completed`, `⏳ In Progress`, `📋 Planned`), difficulty rating (`**Difficulty:** <1-5> / 5`), and technical focus.
 1. **Top-Level README Linkage**:
    - The top-level `README.md` does not duplicate the milestone list; it maintains a concise roadmap summary that links directly to `roadmap/README.md`.
 1. **Automation & Quality Tooling**:
-   - **Scaffolding**: Run `just new-milestone <slug> "[Title]" [difficulty]` to automatically compute the deterministic 7-character sha256 hash ID and instantiate the template in `roadmap/<hash>_<slug>.md`.
-   - **DAG Synchronization**: Run `just update-dag` to recompute transitively reduced Mermaid edges from milestone `**Prerequisites:**` lines.
-   - **Linting**: Run `just lint-roadmap` to verify schema, links, index statuses and prerequisites, and Mermaid classes and edges. This check runs in `just lint` and `just check`.
+   - **Scaffolding**: Run `just new-milestone <slug> "[Title]" [difficulty]` with a lowercase snake-case slug. Fill in the writeup and place the printed node and index entry in the appropriate tier.
+   - **Synchronization**: Run `just update-dag` after changing metadata or prerequisites. Resolve placement or order errors in the index and Mermaid tier groups, then rerun the command.
+   - **Linting**: Run `just lint-roadmap` to check schemas, links, prerequisite order and readiness, and whether the views are current. This check runs in `just lint` and `just check`.
 
 ______
 

@@ -1,10 +1,10 @@
 # Milestone: <Milestone Title>
 
 **ID:** `<hash_id>`\
-**Status:** Planned | In Progress | Completed\
+**Status:** Planned\
 **Difficulty:** <1-5> / 5\
 **Focus:** <1-2 sentence core technical objective summarizing the engineering goal>\
-**Prerequisites:** [<Milestone Title>](<hash_id>_<slug>.md) | None
+**Prerequisites:** None
 
 ______
 
@@ -43,7 +43,7 @@ ______
 1. **Unit & Adversarial Tests**: Specify observable acceptance cases (boundary conditions, stress tests, failure simulations). Let the developer predict a result before revealing the observation during tutoring.
 1. **Zero-Leak Guarantee**: Explicit assertion that all allocations are tracked and confirmed freed via `assert(boot_all_freed())`.
 1. **Tooling Quality Gates**: `just test` (100% pass with ASan/UBSan), `just lint` (`clang-tidy` + docstrings), `just check` (all prek hooks).
-1. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.
+1. **Milestone Completion & Lesson Extraction**: After review and verification, update the status to `Completed`, run `just update-dag`, and follow the `lesson-extraction` skill.
 
 ______
 

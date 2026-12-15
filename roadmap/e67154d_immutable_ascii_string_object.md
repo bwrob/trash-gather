@@ -3,60 +3,23 @@
 **ID:** `e67154d`\
 **Status:** Planned\
 **Difficulty:** 1 / 5\
-**Focus:** Implement an immutable, length-prefixed ASCII string object (`string_t`) with a C99 flexible array member, mastering safe string allocation, $O(1)$ length queries, and C standard library interoperability.\
+**Focus:** Refactor the existing string object to store an immutable, length-prefixed ASCII payload and verify C string interoperability.\
 **Prerequisites:** [Hybrid Reference Counting & Cycle Collection Runtime](393f420_hybrid_gc_runtime.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
-1. **Primary Goals**:
-   1. Introduce `KIND_STRING` and the `string_t` structure featuring a C99 flexible array member `char data[]` storing null-terminated ASCII characters.
-   2. Implement `object_t *new_string(const char *str)` allocating the string structure and its text payload in a single contiguous memory block: `sizeof(string_t) + length + 1`.
-   3. Implement accessors `size_t string_len(object_t *obj)` returning precomputed length in $O(1)$ and `const char *string_cstr(object_t *obj)` returning a safe, null-terminated C string pointer.
-   4. Integrate `KIND_STRING` into the sequence protocol (`object_len`) and the garbage collector deallocation path (`object_free_payload`).
-   5. Implement string value equality (`string_equal`) with fast length-mismatch short-circuiting.
-2. **Scope Boundaries**:
-   1. Dynamic string mutation, appending, and buffer growth are deferred to Milestone `4911b8b` (Dynamic String Builder).
-   2. Multi-byte UTF-8 decoding, codepoint indexing, and Unicode normalization are deferred to future milestones.
+1. Keep the existing `STRING` kind and give its owned ASCII payload an explicit length. Preserve `string_new()` and `object_len()` behavior while allowing the length query to avoid scanning the text.
+1. Define a borrowed C string accessor with an explicit lifetime. Use a separate [string builder](4911b8b_dynamic_string_builder.md) for mutable construction. Unicode decoding and embedded NUL support are outside this exercise.
 
 ______
 
 ## 2. Architectural Design & Invariants
 
-1. **Memory Layout & Pointer Graph**:
-
-   ```text
-   object_t (Header)
-   ┌───────────────────────────┐
-   │ kind = KIND_STRING        │
-   │ refcount = 1              │
-   │ is_marked = false         │
-   │ value.string ─────────────┼─► string_t (Contiguous Allocation)
-   └───────────────────────────┘   ┌─────────────────────────────────────────┐
-                                   │ size_t length = 5                       │
-                                   │ char data[] (Flexible Array Member)     │
-                                   │ ['H', 'e', 'l', 'l', 'o', '\0']         │
-                                   └─────────────────────────────────────────┘
-   ```
-
-   `string_t` definition:
-
-   ```c
-   typedef struct String {
-       size_t length;
-       char data[]; // C99 flexible array member
-   } string_t;
-   ```
-
-2. **Core Systems Invariants**:
-   1. **Single Contiguous Allocation Invariant**: `string_t` and its character array are allocated together via `malloc(sizeof(string_t) + length + 1)`, guaranteeing maximum cache locality and single-pointer cleanup.
-   2. **Null-Termination Invariant**: The byte at offset `data[length]` must always be `\0`. This ensures `string_cstr()` can be passed directly to `printf`, `strcmp`, and C standard library routines with zero allocation or conversion overhead.
-   3. **Immutability Invariant**: Following construction, string payload characters must never be modified.
-   4. **$O(1)$ Length Invariant**: The string length is cached upon construction in `length`, ensuring `object_len()` executes in $O(1)$ without scanning the buffer via `strlen`.
-
-3. **Architectural Trade-offs**:
-   1. Storing both an explicit length and a trailing null terminator costs 1 additional byte per string, but provides the $O(1)$ speed of Pascal strings alongside complete compatibility with standard C string APIs.
+1. Construction checks allocation size and produces a terminating NUL after the last text byte. A failed constructor leaves no published object or payload.
+1. The stored length agrees with the payload, and the payload remains immutable while the object is alive. The borrowed view stays valid only while its owner survives.
+1. Compare a separate header plus buffer with a length-prefixed payload allocation. Measure the layout of the chosen type when that helps explain the trade-off.
 
 ______
 
@@ -81,23 +44,9 @@ ______
 
 ## 4. Implementation Steps & Touchpoints
 
-1. **Step-by-Step Execution Sequence**:
-   1. Add `KIND_STRING` to `object_kind_t` in `src/object.h`.
-   2. Define `string_t` with `char data[]` in `src/object.h`.
-   3. Declare `new_string(const char *str)` in `src/new.h`.
-   4. Declare `string_cstr(object_t *obj)`, `string_len(object_t *obj)`, and `string_equal(object_t *a, object_t *b)` in `src/object.h`.
-   5. Implement `new_string` in `src/new.c`.
-   6. Implement accessors and equality in `src/object.c`.
-   7. Integrate `KIND_STRING` into `object_len` in `src/object.c` and `object_free_payload` in `src/vm.c`.
-   8. Write comprehensive unit tests in `tests/test_new.c` and `tests/test_object.c`.
-2. **File Touchpoints**:
-   1. `src/object.h`
-   2. `src/new.h`
-   3. `src/new.c`
-   4. `src/object.c`
-   5. `src/vm.c`
-   6. `tests/test_new.c`
-   7. `tests/test_object.c`
+1. Start from the [current string constructor and length operation](../src/vm_objects/object.c). Sketch the owned payload and borrowed C string view.
+1. Update construction, length, concatenation, and cleanup paths together for the new representation. Check existing behavior using the [object tests](../tests/test_object.c).
+1. Add string value comparison and allocation failure cases before depending on strings for object hashing.
 
 ______
 

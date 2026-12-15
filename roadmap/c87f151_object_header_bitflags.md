@@ -64,15 +64,15 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Define flag bitmasks (`OBJ_FLAG_MARKED = 1U << 0`, etc.) in `src/object.h`.
-   - Implement inline bit manipulation functions (`object_set_flag`, `object_clear_flag`, `object_has_flag`) in `src/object.h`.
-   - Update `struct Object` in `src/object.h` to replace `bool is_marked` with `uint16_t flags`.
-   - Add `_Static_assert(sizeof(struct Object) <= 40, "Object struct padding check");` in `src/object.c`.
-   - Update `mark()`, `trace()`, `sweep()`, and immortality checks across `src/vm.c` and `src/object.c` to use the new bitwise helpers.
+   - Define flag bitmasks (`OBJ_FLAG_MARKED = 1U << 0`, etc.) in `src/vm_objects/object.h`.
+   - Implement inline bit manipulation functions (`object_set_flag`, `object_clear_flag`, `object_has_flag`) in `src/vm_objects/object.h`.
+   - Update `struct Object` in `src/vm_objects/object.h` to replace `bool is_marked` with `uint16_t flags`.
+   - Add `_Static_assert(sizeof(struct Object) <= 40, "Object struct padding check");` in `src/vm_objects/object.c`.
+   - Update `mark()`, `trace()`, `sweep()`, and immortality checks across `src/vm/vm.c` and `src/vm_objects/object.c` to use the new bitwise helpers.
    - Add comprehensive unit tests in `tests/test_object.c` verifying flag operations and edge cases.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.c`
    - `tests/test_object.c`
 
 ______

@@ -2,79 +2,44 @@
 
 **ID:** `0fcfad7`\
 **Status:** Planned\
-**Difficulty:** 5 / 5\
-**Focus:** Build an interactive command-line interface (`just run`) for allocating objects, pushing/popping frames, triggering garbage collection passes, and inspecting runtime telemetry in real time.\
-**Prerequisites:** [Cycle-Safe String Representation & Object Printing](bf0a981_cycle_safe_string_repr.md), [Function Objects & Closures (closure_t)](a0c00e1_closures_and_lexical_environments.md), [Remembered Sets, Write Barriers & Minor Generational GC](034b527_generational_write_barriers_and_minor_gc.md), [Page-Aligned PyMalloc with Bitmask Pool Recovery](a929415_page_aligned_pymalloc.md), [ASCII Heap Visualizer](81a16cb_ascii_heap_visualizer.md), [Cross-VM Value Marshaling & Result Channels](dac4aea_cross_vm_marshaling_and_channels.md), [Binary Heap Graph Serialization](402c62c_binary_heap_serialization.md)
+**Difficulty:** 4 / 5\
+**Focus:** Build a small interactive heap lab for exploring frames, references, and the baseline collector using scripted commands.\
+**Prerequisites:** [Cycle-Safe String Representation & Object Printing](bf0a981_cycle_safe_string_repr.md), [ASCII Heap Visualizer](81a16cb_ascii_heap_visualizer.md), [Dictionary Tombstone Deletion & Dynamic Rehashing](e883213_dict_tombstone_deletion_and_rehashing.md), [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
-1. **Primary Goals**: Transform the sandbox executable (`src/main.c`, `just run`) into an interactive terminal REPL capable of parsing commands to declare variables (`let x = [1, 2]`), push and pop call frames (`frame push`, `frame pop`), mutate references, invoke garbage collector passes (`gc minor`, `gc major`), display memory telemetry, and render ASCII heap graphs (`graph`, `dump`).
-1. **Scope Boundaries**: Integrates the ASCII pointer graph visualizer from `81a16cb`. Complex scripting grammars, arbitrary expression evaluators, and graphical UIs are intentionally out of scope.
+1. Add an interactive mode to the sandbox for naming values, changing references, pushing and popping frames, triggering collection, and inspecting the live graph.
+1. Reuse cycle-safe display, the heap visualizer, and the dictionary for bindings. Keep the existing deterministic `just smoke` path available for CI. Full expression evaluation and specialized runtime controls are outside the first interactive exercise.
 
 ______
 
 ## 2. Architectural Design & Invariants
 
-1. **Memory Layout & Pointer Graph**:
-   - The REPL maintains a session environment wrapping active stack frames, bound variable symbols, and command buffers:
-
-     ```text
-     [REPL Command Loop (stdin)]
-              │
-              ▼
-     [Tokenizer / Command Parser]
-              │
-              ▼
-     [VM Root Environment / Frame Stack]
-       ├── Frame #0 (Global Scope)
-       │     ├── var "a" ──> [List Obj #1 (rc=1)]
-       │     └── var "b" ──> [Tuple Obj #2 (rc=1)]
-       └── Frame #1 (Local Frame)
-             └── var "c" ──> [Dict Obj #3 (rc=1)]
-     ```
-
-1. **Core Systems Invariants**:
-   - Error recovery invariant: Invalid commands, malformed syntax, or unresolvable variable names must output friendly diagnostics and cleanly abort without corrupting VM state or leaking temporary allocations.
-   - Clean exit invariant: Exiting the REPL session (`exit`, `quit`, or EOF) must pop all active stack frames, trigger final deallocations, and cleanly release all command buffers and token records.
-   - Root anchoring invariant: Any object instantiated via a REPL command must be registered on an active root frame before subsequent allocations occur, preventing premature cycle sweeps during complex commands.
-1. **Architectural Trade-offs**: Adopting a lightweight line-buffered command parser (`fgets` with deterministic token scanning) avoids heavy parser dependencies while offering immediate, intuitive interactive control over VM internals.
+1. Each binding has an owning location whose lifetime is clear when a frame is popped. Transient parser state does not become an accidental GC root.
+1. Validate command input and define what failed commands leave observable. Session exit and EOF release bindings, frames, and temporary allocations.
 
 ______
 
 ## 3. Systems Concepts & Guiding Questions
 
-1. **Underlying Theory**: Read-Eval-Print Loops (REPL); command-driven state transitions; safe terminal input parsing; isolated execution contexts and interactive debugger architecture.
-1. **Socratic Inquiries**:
-   - If a multi-step REPL command allocates intermediate heap objects before encountering a syntax error, how does the runtime clean them up without memory leaks?
-   - How does manually pushing and popping simulated call frames via CLI commands demonstrate the difference between immediate refcount reclamation and cyclic island retention?
-   - Why is registering named variables within a dedicated REPL root table safer than maintaining raw C pointers across user input prompts?
-1. **Failure Modes & Pitfalls**: Unbounded buffer overflows when reading terminal input; memory leaks on aborted commands; dangling object references after popping a frame if the local symbol table is not invalidated.
+1. **First prediction**: Two names point to the same list. Remove one binding and trigger collection. What should the other binding and heap graph show?
+1. **Follow-up case**: A command fails after reading a valid prefix. What state must remain unchanged before the next prompt?
 
 ______
 
 ## 4. Implementation Steps & Touchpoints
 
-1. **Step-by-Step Execution Sequence**:
-   1. Define REPL command types, token representation, and environment structures in `src/repl.h`.
-   1. Implement the command loop, token scanner, and execution dispatcher (`let`, `set`, `frame push`, `frame pop`, `gc`, `stats`, `help`, `exit`) in `src/repl.c`.
-   1. Wire `src/main.c` to enter the interactive REPL loop upon launching `just run`.
-   1. Ensure all allocated temporary strings and environment symbols are tracked and freed upon error or exit.
-   1. Write scripted stdin integration tests in `tests/test_repl.c` validating command execution and error recovery.
-1. **File Touchpoints**:
-   1. `src/main.c`
-   1. `src/repl.h`, `src/repl.c`
-   1. `src/vm.h`, `src/vm.c`
-   1. `tests/test_repl.c`
+1. Start with a command loop testable using scripted streams. Add one command that binds and prints a value, then add frame push and pop.
+1. Add graph and manual GC commands using the existing collector. Integrate interactive launch in the [sandbox entry point](../src/main.c) with a deterministic smoke path.
 
 ______
 
 ## 5. Verification & Acceptance Criteria
 
-1. **Unit & Adversarial Tests**: Automated tests in `tests/test_repl.c` feeding scripted input sequences via redirected stdin, verifying correct state mutations, frame management, and error resilience.
-1. **Zero-Leak Guarantee**: Exiting a REPL session after arbitrary valid and invalid commands guarantees zero memory leaks via `assert(boot_all_freed())`.
-1. **Tooling Quality Gates**: `just test`, `just lint`, and `just check` pass cleanly with zero warnings under ASan/UBSan.
+1. Use scripted transcripts for normal commands, malformed input, aliasing, frame pop, early EOF, and manual GC. Verify the prompt recovers from rejected input.
+1. Run `just smoke`, `just test`, `just coverage`, `just lint`, and `just check`, and verify `boot_all_freed()` on session exit.
 
 ______
 

@@ -11,7 +11,7 @@ ______
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**: Replace the fixed 3-element tuple representation with an arbitrary-capacity, heap-allocated `tuple_t` payload using a C99 flexible array member (struct hack), implement `tuple_new(size_t size)`, and integrate into GC tracing and sweeping.
-1. **Scope Boundaries**: Eliminating the tagged union and unifying `object_t` with the tuple payload into a single allocation is deferred to Milestone 04.
+1. **Scope Boundaries**: Eliminating the tagged union and unifying `object_t` with the tuple payload into a single allocation belongs to the [offset-0 hierarchy milestone](222f6ce_cpython_offset0_hierarchy.md).
 
 ______
 

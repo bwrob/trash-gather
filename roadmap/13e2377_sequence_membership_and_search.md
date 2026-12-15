@@ -2,9 +2,9 @@
 
 **ID:** `13e2377`\
 **Status:** Planned\
-**Difficulty:** 1 / 5\
-**Focus:** Implement polymorphic sequence membership testing (`seq_contains`), element index lookup (`seq_index`), and frequency counting (`seq_count`) across lists and tuples, mastering pointer identity fast-paths and value comparison.\
-**Prerequisites:** [Polymorphic Sequence Length Protocol](b81f9a7_polymorphic_sequence_length.md), [Python-Style Sequence Negative Indexing](b0c1d8b_python_sequence_negative_indexing.md)
+**Difficulty:** 2 / 5\
+**Focus:** Implement polymorphic sequence membership testing (`seq_contains`), element index lookup (`seq_index`), and frequency counting (`seq_count`) across lists and tuples, mastering pointer identity fast-paths and the established value equality protocol.\
+**Prerequisites:** [Rich Comparisons & In-Place List Sorting](3f1132d_rich_comparisons_and_sorting.md)
 
 ______
 
@@ -14,10 +14,10 @@ ______
    1. Implement `bool seq_contains(object_t *seq, object_t *target)` determining whether an element exists within a tuple or list, directly mirroring Python's `target in seq` operator.
    2. Implement `int64_t seq_index(object_t *seq, object_t *target)` returning the 0-based index of the first occurrence of `target`, or returning `-1` if not found.
    3. Implement `size_t seq_count(object_t *seq, object_t *target)` returning the total number of occurrences of `target` in the sequence.
-   4. Establish an identity-first comparison fast path: checking instant pointer equality (`elem == target`) before invoking deep value equality (`object_equal`).
+   4. Establish an identity-first comparison fast path: checking instant pointer equality (`elem == target`) before invoking the existing `object_equal` contract. Use equality on elements and a forward scan; signed indexing is unnecessary for this exercise.
 2. **Scope Boundaries**:
    1. Substring searching within string buffers is deferred to string-specific milestones.
-   2. Associative hash table key lookups (`dict_contains`) are deferred to Milestone `5895af9`.
+   2. Associative key lookup belongs to the [single-array dictionary](5895af9_hash_maps_and_dictionaries.md).
 
 ______
 
@@ -72,15 +72,15 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   1. Declare `seq_contains`, `seq_index`, and `seq_count` in `src/object.h`.
-   2. Implement static comparison helper `static bool objects_match(object_t *a, object_t *b)` in `src/object.c`.
+   1. Declare `seq_contains`, `seq_index`, and `seq_count` in `src/vm_objects/object.h`.
+   2. Implement static comparison helper `static bool objects_match(object_t *a, object_t *b)` in `src/vm_objects/object.c`.
    3. Implement `seq_contains(object_t *seq, object_t *target)` supporting both `KIND_TUPLE` and `KIND_LIST`.
    4. Implement `seq_index(object_t *seq, object_t *target)` returning the matching index or `-1`.
    5. Implement `seq_count(object_t *seq, object_t *target)`.
    6. Write comprehensive adversarial unit tests in `tests/test_object.c`.
 2. **File Touchpoints**:
-   1. `src/object.h`
-   2. `src/object.c`
+   1. `src/vm_objects/object.h`
+   2. `src/vm_objects/object.c`
    3. `tests/test_object.c`
 
 ______

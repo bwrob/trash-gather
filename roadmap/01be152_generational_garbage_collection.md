@@ -3,7 +3,7 @@
 **ID:** `01be152`\
 **Status:** Planned\
 **Difficulty:** 3 / 5\
-**Focus:** Introduce multi-generation object tracking (Gen 0 Nursery, Gen 1 Mature), survivor age counters on object headers, and automated survivor promotion during full garbage collection sweeps.\
+**Focus:** Introduce young and mature tracking regions and promotion during full collection. Measure survivor ages before introducing a nursery-only collection.\
 **Prerequisites:** [Automatic GC Pacing & Allocation Thresholds](eaa403e_automatic_gc_pacing_and_thresholds.md)
 
 ______
@@ -14,11 +14,11 @@ ______
    - Add generational tracking metadata to `struct Object`: `uint8_t generation` (0 = young nursery, 1 = mature) and `uint8_t survival_count` (number of collections survived).
    - Segregate the VM object tracking list into two distinct lists: `vm->gen0_objects` and `vm->gen1_objects`.
    - Update `vm_track_object()` so all newly allocated objects initially enter `gen0_objects`.
-   - Implement survivor promotion logic: during full garbage collection sweeps, increment `survival_count` for surviving Gen 0 objects; if `survival_count >= PROMOTION_THRESHOLD` (e.g. 2), unlink the object from `gen0_objects` and promote it to `gen1_objects`.
+   - Implement survivor promotion with a checked membership transition. If recording promotion fails, leave the object tracked in the young generation. For the success path, during full garbage collection sweeps, increment `survival_count` for surviving Gen 0 objects; if `survival_count >= PROMOTION_THRESHOLD` (e.g. 2), unlink the object from `gen0_objects` and promote it to `gen1_objects`.
    - Instrument VM telemetry to report generation counts (`gen0_count`, `gen1_count`, `promoted_count`).
 1. **Scope Boundaries**:
    - Write barriers and minor nursery-only collections are deferred to Milestone `034b527_generational_write_barriers_and_minor_gc.md`.
-   - Compacting memory moves are an explicit non-goal.
+   - Keep full-heap tracing and stable object addresses. Moving a survivor between generations changes tracking membership, not its address.
 
 ______
 
@@ -60,15 +60,15 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Add `uint8_t generation;` and `uint8_t survival_count;` to `struct Object` in `src/object.h`.
-   - Replace `vm_stack_t *objects;` in `vm_t` (`src/vm.h`) with `vm_stack_t *gen0_objects;` and `vm_stack_t *gen1_objects;`.
-   - Update `vm_new` and `vm_free` in `src/vm.c` to allocate and tear down both generational lists.
+   - Add `uint8_t generation;` and `uint8_t survival_count;` to `struct Object` in `src/vm_objects/object.h`.
+   - Replace `vm_stack_t *objects;` in `vm_t` (`src/vm/vm.h`) with `vm_stack_t *gen0_objects;` and `vm_stack_t *gen1_objects;`.
+   - Update `vm_new` and `vm_free` in `src/vm/vm.c` to allocate and tear down both generational lists.
    - Update `vm_track_object` to push to `gen0_objects`.
-   - Update `sweep()` in `src/vm.c` to sweep both lists, increment `survival_count`, and move promoted objects from `gen0` to `gen1`.
+   - Update `sweep()` in `src/vm/vm.c` to sweep both lists, increment `survival_count`, and move promoted objects from `gen0` to `gen1`.
    - Add unit tests in `tests/test_generational.c` verifying promotion thresholds and telemetry.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/vm.h`, `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.h`, `src/vm/vm.c`
    - `tests/test_generational.c`
 
 ______

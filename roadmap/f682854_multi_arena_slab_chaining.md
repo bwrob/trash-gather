@@ -13,8 +13,8 @@ ______
 1. **Primary Goals**:
    - Create a multi-arena coordinator struct `object_slab_t` holding a singly-linked list of `slab_arena_t` blocks.
    - Implement dynamic arena allocation: when the active arena free list is exhausted, allocate a new 64 KB arena, link it to the arena chain, and continue servicing allocations seamlessly.
-   - Embed `object_slab_t` into `vm_t` in `src/vm.h`.
-   - Update `object_new()` in `src/new.c` to allocate `object_t` instances from the VM slab allocator instead of `boot_malloc()`.
+   - Embed `object_slab_t` into `vm_t` in `src/vm/vm.h`.
+   - Update `object_new()` in `src/vm_objects/object.c` to allocate `object_t` instances from the VM slab allocator instead of `boot_malloc()`.
    - Update `object_free()` and GC `sweep()` to return dead `object_t` slots to the slab free list.
    - Update `vm_free()` to deallocate all chained 64 KB arenas in a clean loop.
 1. **Scope Boundaries**:
@@ -61,15 +61,15 @@ ______
 1. **Step-by-Step Execution Sequence**:
    - Extend `src/slab.h` with `object_slab_t` and multi-arena functions (`slab_init`, `slab_destroy`, `slab_alloc_object`, `slab_free_object`).
    - Implement dynamic chaining in `src/slab.c`: allocate new arenas on exhaustion and prepend to the arena list.
-   - Embed `object_slab_t slab;` into `vm_t` in `src/vm.h`.
+   - Embed `object_slab_t slab;` into `vm_t` in `src/vm/vm.h`.
    - Update `vm_new()` to call `slab_init()` and `vm_free()` to call `slab_destroy()`.
-   - Replace `boot_malloc(sizeof(object_t))` in `src/new.c` with `slab_alloc_object(&CURRENT_VM->slab)`.
-   - Update `sweep()` in `src/vm.c` to return swept slots via `slab_free_object()`.
+   - Replace `boot_malloc(sizeof(object_t))` in `src/vm_objects/object.c` with `slab_alloc_object(&CURRENT_VM->slab)`.
+   - Update `sweep()` in `src/vm/vm.c` to return swept slots via `slab_free_object()`.
    - Add unit tests in `tests/test_slab.c` testing dynamic expansion across 3+ arenas (> 4,000 objects).
 1. **File Touchpoints**:
    - `src/slab.h`, `src/slab.c`
-   - `src/vm.h`, `src/vm.c`
-   - `src/new.c`
+   - `src/vm/vm.h`, `src/vm/vm.c`
+   - `src/vm_objects/object.c`
    - `tests/test_slab.c`
 
 ______

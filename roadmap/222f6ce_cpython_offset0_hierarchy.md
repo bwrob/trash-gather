@@ -3,15 +3,15 @@
 **ID:** `222f6ce`\
 **Status:** Planned\
 **Difficulty:** 4 / 5\
-**Focus:** Eliminate the tagged union by adopting offset-0 base header embedding (`PyObject` style), achieving single-allocation objects and eliminating union memory bloat.\
-**Prerequisites:** [Cycle-Safe String Representation & Object Printing](bf0a981_cycle_safe_string_repr.md), [Type Descriptor Tables & Function Pointer Dispatch](54d0d12_type_descriptor_vtables.md)
+**Focus:** Eliminate the tagged union by adopting offset-0 base header embedding (`PyObject` style), and measure per-type representation costs.\
+**Prerequisites:** [Type Descriptor Tables & Function Pointer Dispatch](54d0d12_type_descriptor_vtables.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
-1. **Primary Goals**: Replace the tagged union architecture with CPython-style offset-0 struct inheritance, unifying headers and flexible item payloads into a single contiguous allocation per object.
-1. **Scope Boundaries**: Associative containers and hash tables are deferred to Milestone 09.
+1. **Primary Goals**: Replace the tagged union architecture with CPython-style offset-0 struct inheritance, so each representation can choose its own payload allocation strategy.
+1. **Scope Boundaries**: Preserve the behavior of whichever container kinds are already present. Resizable buffers may still need separate storage so the object header retains a stable address.
 
 ______
 
@@ -59,15 +59,14 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Redefine `object_t` as a base metadata header in `src/object.h`.
-   - Define concrete per-type structs (`int_object_t`, `tuple_object_t`, etc.) in `src/object.h`.
-   - Update `object_new()` in `src/new.c` to accept `size_t total_bytes`.
+   - Redefine `object_t` as a base metadata header in `src/vm_objects/object.h`.
+   - Define concrete per-type structs (`int_object_t`, `tuple_object_t`, etc.) in `src/vm_objects/object.h`.
+   - Update `object_new()` in `src/vm_objects/object.c` to accept `size_t total_bytes`.
    - Update constructors to allocate unified memory blocks.
-   - Update GC traversal and deallocation in `src/vm.c` and `src/object.c`.
+   - Update GC traversal and deallocation in `src/vm/vm.c` and `src/vm_objects/object.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
-   - `src/vm.h`, `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.h`, `src/vm/vm.c`
    - `tests/`
 
 ______
@@ -85,7 +84,7 @@ ______
 1. **Before Implementation (Conceptual Foundations)**:
    - [Robert C. Seacord — *Effective C: An Introduction to Professional C Programming* (No Starch Press, 2020)](../resources/seacord_2020_effective_c.pdf): Chapter 2 (Objects, Functions, and Types, §Derived Types & Tags), explaining ISO C17 struct layout, offset-0 subobject alignment, and pointer upcasting safety.
    - [Kenneth A. Reek — *Pointers on C* (Addison-Wesley, 1998)](../resources/reek_1998_pointers_on_c.pdf): Chapter 10 (Structures and Unions, §10.1–10.3 Structure Storage Allocation), detailing memory offsets and simulated single-inheritance via header structs.
-   - [C99 Struct Pointer Casting and Common Initial Sequence](https://en.cppreference.com/w/c/language/struct): Official standard guarantees for casting between pointers to structs sharing initial members.
+   - [C structure members](https://en.cppreference.com/w/c/language/struct): Review how an actual first-member subobject relates to its enclosing object.
    - [CPython PyObject Base Header Definition](https://docs.python.org/3/c-api/structures.html#c.PyObject): How Python achieves single-allocation polymorphism by embedding PyObject at offset 0.
 1. **After Implementation (Deep Dives & Systems Context)**:
    - [CPython Include/object.h PyObject Definition](https://github.com/python/cpython/blob/main/Include/object.h): Inspection of `_PyObject_HEAD_EXTRA` and base object layout in modern CPython.

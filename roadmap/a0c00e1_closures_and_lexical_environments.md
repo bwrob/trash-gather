@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 5 / 5\
 **Focus:** Implement first-class function objects that capture lexical environment scopes, holding references to parent frames and variables beyond their stack lifetimes.\
-**Prerequisites:** [Dictionary Tombstone Deletion & Dynamic Rehashing](e883213_dict_tombstone_deletion_and_rehashing.md)
+**Prerequisites:** [Dictionary Tombstone Deletion & Dynamic Rehashing](e883213_dict_tombstone_deletion_and_rehashing.md), [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md)
 
 ______
 
@@ -52,17 +52,16 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Define `closure_t` in `src/object.h`.
-   - Implement `new_closure()` in `src/new.c` and `src/new.h`.
-   - Update `frame_t` in `src/vm.h` to allow promotion to GC-managed heap scopes.
-   - Implement invocation dispatcher `vm_call(object_t *closure, object_t *args)` in `src/vm.c`.
-   - Integrate `CLOSURE` into `trace_blacken_object()` in `src/vm.c`.
-   - Integrate decref and payload reclamation in `src/object.c`.
+   - Define `closure_t` in `src/vm_objects/object.h`.
+   - Implement `new_closure()` in `src/vm_objects/object.c` and `src/vm_objects/object.h`.
+   - Update `frame_t` in `src/vm/vm.h` to allow promotion to GC-managed heap scopes.
+   - Implement invocation dispatcher `vm_call(object_t *closure, object_t *args)` in `src/vm/vm.c`.
+   - Integrate `CLOSURE` into `trace_blacken_object()` in `src/vm/vm.c`.
+   - Integrate decref and payload reclamation in `src/vm_objects/object.c`.
    - Write unit tests in `tests/test_closure.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
-   - `src/vm.h`, `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.h`, `src/vm/vm.c`
    - `tests/test_closure.c`
 
 ______

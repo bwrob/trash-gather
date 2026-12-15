@@ -10,8 +10,9 @@ ______
 
 ## 1. Objective & Technical Scope
 
-1. **Primary Goals**: Add `list_append()`, `list_insert()`, and `list_pop()`. Preserve the order of unaffected elements. Append and insert report success or failure, and insert supports negative offsets. Pop returns the removed item or `NULL` for an invalid index.
+1. **Primary Goals**: Add `list_append()`, `list_insert()`, and `list_pop()`. Preserve the order of unaffected elements. Append and insert report success or failure. Start with non-negative insertion and removal positions. Pop returns the removed item or `NULL` for an invalid index.
 1. **Scope Boundaries**:
+   - Extend mutation indices only after the [negative-index exercise](b0c1d8b_python_sequence_negative_indexing.md).
    - Dynamic slicing and sub-views are deferred to `c44db02_dynamic_slices_and_byte_buffers.md`.
    - In-place sorting is deferred to `3f1132d_rich_comparisons_and_sorting.md`.
 

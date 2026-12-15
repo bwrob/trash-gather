@@ -104,7 +104,7 @@
         entry = "just lint-roadmap"
         language = "system"
         pass_filenames = false
-        files = '^(roadmap/.*|README\.md)$'
+        files = '^(roadmap/.*|README\.md|justfile|scripts/(generate_roadmap_dag|lint_roadmap|new_milestone|roadmap_model|test_roadmap)\.py|\.agents/skills/roadmap-milestone/resources/template\.md)$'
 
     [[repos.hooks]]
         id = "lint-resources"

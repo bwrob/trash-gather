@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 4 / 5\
 **Focus:** Implement node-based doubly linked lists with mutual `prev`/`next` reference cycles to stress-test cyclic GC discovery, traversal, and reclamation.\
-**Prerequisites:** [Full CPython-Style Offset-0 Hierarchy](222f6ce_cpython_offset0_hierarchy.md)
+**Prerequisites:** [Hybrid Reference Counting & Cycle Collection Runtime](393f420_hybrid_gc_runtime.md)
 
 ______
 
@@ -56,16 +56,15 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Define `list_node_t` and `linked_list_t` in `src/object.h`.
-   - Implement `list_new_node()` and `new_linked_list()` in `src/new.c` and `src/new.h`.
-   - Implement `linked_list_push_back()`, `push_front()`, `pop_back()`, and `pop_front()` in `src/object.c`.
-   - Integrate node types into `trace_blacken_object()` in `src/vm.c`.
-   - Integrate decref and payload reclamation in `src/object.c`.
+   - Define `list_node_t` and `linked_list_t` in `src/vm_objects/object.h`.
+   - Implement `list_new_node()` and `new_linked_list()` in `src/vm_objects/object.c` and `src/vm_objects/object.h`.
+   - Implement `linked_list_push_back()`, `push_front()`, `pop_back()`, and `pop_front()` in `src/vm_objects/object.c`.
+   - Integrate node types into `trace_blacken_object()` in `src/vm/vm.c`.
+   - Integrate decref and payload reclamation in `src/vm_objects/object.c`.
    - Write adversarial tests in `tests/test_linked_list.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
-   - `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.c`
    - `tests/test_linked_list.c`
 
 ______

@@ -29,7 +29,7 @@ ______
 1. **Optional Reflection**: Before drafting the lesson, use the developer's explanation if they have already given one. Otherwise, invite them to name an assumption that changed and wait for an answer or a request to continue. If they answer, offer one related case where they can apply the insight. Accept an explicit skip at either point and continue shipping.
 1. **Lesson & Roadmap Sync**:
    - Create `lessons/NN_<slug>.md` and update `lessons/README.md` per [`lesson-extraction`](../lesson-extraction/SKILL.md).
-   - Mark `Completed` in `roadmap/<hash>_<slug>.md`, then mirror it as `✅ Completed` / `:::completed` in `roadmap/README.md`.
+   - Mark `Completed` in `roadmap/<hash>_<slug>.md` and run `just update-dag` to refresh the index and diagram.
    - Verify with `just lint-roadmap`.
 1. **Format, Static Analysis & Hooks**:
    - Run `just format-check`, `just lint`, `just bench-build`, and `just check` (`uv run prek run --all-files`). If formatting fails in `src/`, report the files for the developer to format.
