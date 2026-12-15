@@ -1,12 +1,12 @@
 ---
-name: lesson-extraction
+name: learn-extract-lesson
 description: >-
   Provides a structured rubric and workflow for documenting and synthesizing educational
   engineering lessons in lessons/ (e.g. lessons/01_*.md) upon milestone completion, major
   refactors, or subtle bug resolutions. Use whenever creating, updating, or reviewing lessons.
 ---
 
-# Educational Lesson Extraction Skill (`lesson-extraction`)
+# Educational Lesson Extraction Skill (`learn-extract-lesson`)
 
 This skill defines the process, structure, and quality standards for extracting and maintaining **educational engineering lessons** in the `lessons/` directory.
 
@@ -81,5 +81,5 @@ Before finalizing a lesson, verify that it meets these standards:
 - [ ] **Explains the "Why"**: Compares architectural alternatives and explains the performance/safety trade-offs.
 - [ ] **Relevant machine model**: Explains the state transition or machine behavior that mattered. Label the target for measured layouts, and distinguish observed effects from assumptions.
 - [ ] **Literature grounding**: Section 6 contains verified links to `resources/` with exact chapters and page ranges where the edition has stable pagination.
-- [ ] **New External References**: If introducing a new textbook or paper not currently in `resources/references.bib`, fetch it via [`libgen-resource`](../libgen-resource/SKILL.md) (`just libgen-download "<Title>"`), verify `resources/references.bib`, and index it via `just rag-index`.
+- [ ] **New External References**: If introducing a new textbook or paper not currently in `resources/references.bib`, fetch it via [`research-libgen`](../research-libgen/SKILL.md) (`just libgen-download "<Title>"`), verify `resources/references.bib`, and index it via `just rag-index`.
 - [ ] **Formatting**: Markdown is clean and formatted compliant with prek checks (`just check`).

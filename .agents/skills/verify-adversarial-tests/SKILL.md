@@ -1,12 +1,12 @@
 ---
-name: adversarial-testing
+name: verify-adversarial-tests
 description: >-
   Provides comprehensive guidelines, heuristics, and patterns for creating adversarial unit tests
   in C using µnit and bootlib. Use whenever writing, reviewing, or expanding tests in tests/
   to stress-test memory management, simulate allocation failures, and probe reference cycles.
 ---
 
-# Adversarial Testing Skill (`adversarial-testing`)
+# Adversarial Testing Skill (`verify-adversarial-tests`)
 
 This skill defines the methodology, patterns, and verification requirements for writing **adversarial unit tests** in `trash-gather`.
 

@@ -1,4 +1,4 @@
-# Pull Request Template (`.agents/skills/finalize/resources/pr_template.md`)
+# Pull Request Template (`.agents/skills/milestone-finalize/resources/pr_template.md`)
 
 This template defines the mandatory structure for Pull Requests created during milestone finalization via `gh pr create`.
 

@@ -28,20 +28,20 @@ ______
 
 ## 3. Interactive Development Loop
 
-1. **Initialize** ([`initialize`](.agents/skills/initialize/SKILL.md)): Verify DAG prerequisites, switch to `milestone/<hash>-<slug>`, update status, and present the observable contract, one case, and the first small task. **Stop** before the optional pre-check in the next turn.
+1. **Initialize** ([`milestone-initialize`](.agents/skills/milestone-initialize/SKILL.md)): Verify DAG prerequisites, switch to `milestone/<hash>-<slug>`, update status, and present the observable contract, one case, and the first small task. **Stop** before the optional pre-check in the next turn.
 1. **Compile in Micro-Loops**: Human implements operation $A$ in `src/` before moving to $B$.
-1. **Adversarial Tests** ([`adversarial-testing`](.agents/skills/adversarial-testing/SKILL.md)): Ask for a prediction about one test outcome before revealing the observation when tutoring. Write tests in `tests/` against the contract. Probe refcount parity through `object_refcount_dec`, mid-loop rollbacks ($0 < k < N$), and `boot_set_fail_alloc_after` sweeps.
-1. **Debug & Triage** ([`c-expert`](.agents/skills/c-expert/SKILL.md)): Human debugs failures; if stuck, provide Socratic triage and `just debug` / LLDB commands without revealing code solutions.
+1. **Adversarial Tests** ([`verify-adversarial-tests`](.agents/skills/verify-adversarial-tests/SKILL.md)): Ask for a prediction about one test outcome before revealing the observation when tutoring. Write tests in `tests/` against the contract. Probe refcount parity through `object_refcount_dec`, mid-loop rollbacks ($0 < k < N$), and `boot_set_fail_alloc_after` sweeps.
+1. **Debug & Triage** ([`learn-c`](.agents/skills/learn-c/SKILL.md)): Human debugs failures; if stuck, provide Socratic triage and `just debug` / LLDB commands without revealing code solutions.
 1. **Iterate to 100% Coverage**: Expand adversarial tests until `just coverage` hits 100.00%.
-1. **Review, Lesson & Finalize** ([`finalize`](.agents/skills/finalize/SKILL.md), [`lesson-extraction`](.agents/skills/lesson-extraction/SKILL.md)): After green tests and 100% coverage, review the code. Give the developer the first word on what changed in their reasoning before drafting the lesson and shipping.
+1. **Review, Lesson & Finalize** ([`milestone-finalize`](.agents/skills/milestone-finalize/SKILL.md), [`learn-extract-lesson`](.agents/skills/learn-extract-lesson/SKILL.md)): After green tests and 100% coverage, review the code. Give the developer the first word on what changed in their reasoning before drafting the lesson and shipping.
 
 ______
 
 ## 4. Tooling & Conventions
 
 - **Skill discovery**: Project workflows live in `.agents/skills/<name>/SKILL.md`. Use the client's skill loader if available. Otherwise, open the relevant `SKILL.md` before starting and resolve its supporting links from that file's directory.
-- **Learning a technique**: Use [`technique-to-roadmap`](.agents/skills/technique-to-roadmap/SKILL.md) to identify and explain a C technique, propose a small roadmap exercise, and wait for approval before editing the roadmap.
-- **Additional skills**: Use [`roadmap-milestone`](.agents/skills/roadmap-milestone/SKILL.md) for roadmap changes, [`performance-benchmarking`](.agents/skills/performance-benchmarking/SKILL.md) for benchmarks, and [`libgen-resource`](.agents/skills/libgen-resource/SKILL.md) when adding literature missing from the bibliography.
+- **Learning a technique**: Use [`learn-technique-to-roadmap`](.agents/skills/learn-technique-to-roadmap/SKILL.md) to identify and explain a C technique, propose a small roadmap exercise, and wait for approval before editing the roadmap.
+- **Additional skills**: Use [`milestone-plan`](.agents/skills/milestone-plan/SKILL.md) for roadmap changes, [`verify-performance`](.agents/skills/verify-performance/SKILL.md) for benchmarks, and [`research-libgen`](.agents/skills/research-libgen/SKILL.md) when adding literature missing from the bibliography.
 - **Commands**: Run `just --list` for the authoritative command list. Key gates include `just test`, `just coverage`, `just smoke`, `just lint`, `just check`, and `just bench-build`.
 - **CLI Utilities**: Use `just struct-layout`, `just godbolt`, `just cpython-view`, and `just cpython-search` on demand. For literature, use [`literature-rag`](resources/README.md#model-context-protocol-mcp-integration) if connected, or run `just rag-search "<query>"` from the repository root.
 - **File references**: Include the repository-relative path and line number. Use the client's clickable file-link syntax when supported.

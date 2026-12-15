@@ -262,11 +262,11 @@ lint-resources:
 
 # Search Library Genesis for a book not yet in resources/
 libgen-search query limit="5":
-    uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py search "{{ query }}" --limit {{ limit }}
+    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py search "{{ query }}" --limit {{ limit }}
 
 # Download a new book to resources/ and register it in resources/references.bib
 libgen-download query format="pdf":
-    uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py download "{{ query }}" --preferred-format {{ format }}
+    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py download "{{ query }}" --preferred-format {{ format }}
 
 # Index textbooks in resources/ into local LanceDB vector database
 rag-index book="":

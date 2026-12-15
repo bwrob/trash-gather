@@ -122,7 +122,7 @@ class RoadmapTests(unittest.TestCase):
             load_milestones(self.roadmap)
 
     def test_scaffold_matches_parser_and_synchronizer(self) -> None:
-        relative = Path(".agents/skills/roadmap-milestone/resources/template.md")
+        relative = Path(".agents/skills/milestone-plan/resources/template.md")
         target = self.root / relative
         target.parent.mkdir(parents=True)
         target.write_bytes((ROOT / relative).read_bytes())

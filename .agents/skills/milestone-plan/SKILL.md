@@ -1,12 +1,12 @@
 ---
-name: roadmap-milestone
+name: milestone-plan
 description: >-
   Provides a standardized workflow and uniform schema for defining, structuring, and maintaining
   project roadmap milestones in roadmap/ (e.g. roadmap/NN_*.md). Use whenever planning new architectural
   milestones, decomposing complex features into sequential steps, or updating roadmap status.
 ---
 
-# Roadmap Milestone Planning Skill (`roadmap-milestone`)
+# Roadmap Milestone Planning Skill (`milestone-plan`)
 
 This skill defines the process, structure, and quality standards for creating, updating, and maintaining **project roadmap milestones** in the `roadmap/` directory.
 

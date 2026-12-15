@@ -1,5 +1,5 @@
 ---
-name: libgen-resource
+name: research-libgen
 description: >-
   Search and download educational engineering books and papers from Library Genesis using
   libgen-api-enhanced, save copies to resources/, and maintain BibTeX bibliography entries in
@@ -7,7 +7,7 @@ description: >-
   present in resources/references.bib.
 ---
 
-# Libgen Resource Skill (`libgen-resource`)
+# Libgen Resource Skill (`research-libgen`)
 
 This skill defines the process and tooling for searching, downloading, and indexing educational engineering literature from Library Genesis into the project's tracked `resources/` directory.
 

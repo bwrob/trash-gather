@@ -342,7 +342,7 @@ A single happy-path test executed every line in the function sequentially (`mall
 
 ### The Obligatory Adversarial Heuristics
 
-To prevent coverage illusions, test generation is governed by three non-negotiable heuristics derived from [`c-expert`](../.agents/skills/c-expert/SKILL.md):
+To prevent coverage illusions, test generation is governed by three non-negotiable heuristics derived from [`learn-c`](../.agents/skills/learn-c/SKILL.md):
 
 1. **The Container Lifecycle Probe:** Always test container destruction via `object_refcount_dec()` with `vm_cleanup_after_refcount(); assert(boot_all_freed())`. Never rely solely on `vm_free()`.
 2. **The $K$-of-$N$ Mid-Loop Probe:** Always construct inputs where element $0$ succeeds and element $1$ fails, verifying early abort and clean unwinding.

@@ -32,7 +32,7 @@ def main(
     key = milestone_id(slug)
     directory = ROOT / "roadmap"
     path = directory / f"{key}_{slug}.md"
-    template = ROOT / ".agents/skills/roadmap-milestone/resources/template.md"
+    template = ROOT / ".agents/skills/milestone-plan/resources/template.md"
     try:
         if duplicate := next(directory.glob(f"{key}_*.md"), None):
             raise ValueError(f"Milestone ID {key} already belongs to {duplicate.name}")

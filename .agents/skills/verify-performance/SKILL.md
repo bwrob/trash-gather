@@ -1,12 +1,12 @@
 ---
-name: performance-benchmarking
+name: verify-performance
 description: >-
   Guidelines, workload patterns, and analysis runbooks for creating and maintaining Google Benchmark
   microbenchmarks in bench/ (e.g., bench/bench_gc.cpp). Use whenever evaluating runtime performance,
   allocation throughput, GC pause times, or pointer traversal latency.
 ---
 
-# Performance Benchmarking Skill (`performance-benchmarking`)
+# Performance Benchmarking Skill (`verify-performance`)
 
 This skill defines the methodology, workload profiles, and best practices for creating, maintaining, and analyzing microbenchmarks in `trash-gather` using Google Benchmark.
 

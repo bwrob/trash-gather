@@ -1,5 +1,5 @@
 ---
-name: initialize
+name: milestone-initialize
 description: >-
   Orchestrates milestone initialization: verifies DAG prerequisites, switches to
   the milestone branch, marks status In Progress, presents the contract and first task,
@@ -7,7 +7,7 @@ description: >-
   systems pre-check one question at a time in the next turn.
 ---
 
-# Milestone Initialization (`initialize`)
+# Milestone Initialization (`milestone-initialize`)
 
 Pre-flight protocol when starting a roadmap milestone.
 

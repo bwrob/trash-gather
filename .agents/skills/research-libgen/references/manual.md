@@ -1,4 +1,4 @@
-# Libgen Resource Skill Manual (`libgen-resource`)
+# Libgen Resource Skill Manual (`research-libgen`)
 
 This manual details the architecture, mirror fallback strategies, and command options for searching and downloading educational literature from Library Genesis into `resources/`.
 
@@ -25,18 +25,18 @@ ______
 ## 2. CLI Tool Usage (`libgen_fetch.py`)
 
 The skill provides an automated Typer CLI script at:
-`.agents/skills/libgen-resource/scripts/libgen_fetch.py`
+`.agents/skills/research-libgen/scripts/libgen_fetch.py`
 
 ### 2.1 Searching
 
 ```bash
-uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py search "<Book Title or Keywords>" [--limit 5] [--mirror https://libgen.li]
+uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py search "<Book Title or Keywords>" [--limit 5] [--mirror https://libgen.li]
 ```
 
 ### 2.2 Downloading & BibTeX Registration
 
 ```bash
-uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py download "<Book Title>" [--preferred-format pdf] [--output-dir resources] [--bib-file resources/references.bib]
+uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py download "<Book Title>" [--preferred-format pdf] [--output-dir resources] [--bib-file resources/references.bib]
 ```
 
 - If direct download succeeds, the file is saved to `resources/` and referenced in `resources/references.bib`.

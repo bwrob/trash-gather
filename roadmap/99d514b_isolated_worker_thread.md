@@ -112,7 +112,7 @@ ______
    3. Returning scalar results, pointer payloads, and NULL from worker threads across `vm_thread_join()`.
 2. **Zero-Leak Guarantee**: All allocations (VMs, frame stacks, object stacks, thread wrappers) are verified 100% freed via `assert(boot_all_freed())`.
 3. **Tooling Quality Gates**: `just test` passes with zero leaks and clean ASan/UBSan diagnostics; `just lint` and `just check` pass.
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `lesson-extraction` skill.
+4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

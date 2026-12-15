@@ -1,12 +1,12 @@
 ---
-name: c-expert
+name: learn-c
 description: >-
   Project-specific C17 systems programming, GC/VM runtime architecture, Socratic code review,
   and LLDB debugging guidance for trash-gather. Use when reviewing runtime code, triaging
   ASan/UBSan or bootlib failures, or tutoring on C memory management.
 ---
 
-# C Systems, Runtime Architecture & Code Review (`c-expert`)
+# C Systems, Runtime Architecture & Code Review (`learn-c`)
 
 Applies ISO C17 systems rigor and project-specific GC/VM invariants to Socratic tutoring, debugging, and post-green code reviews.
 

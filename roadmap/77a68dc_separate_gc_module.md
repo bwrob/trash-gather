@@ -108,7 +108,7 @@ ______
    - `just lint-headers-standalone`: Both `vm.h` and `gc.h` pass self-containment checks.
    - `just lint-header-dag`: Header dependency graph remains a strict, cycle-free DAG.
    - `just check`: All pre-commit hooks pass.
-5. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.
+5. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

@@ -111,7 +111,7 @@ ______
    4. Error validation: pushing to a closed queue fails gracefully returning false.
 2. **Zero-Leak Guarantee**: All allocated buffers and synchronization objects are cleanly destroyed and confirmed via `assert(boot_all_freed())`.
 3. **Tooling Quality Gates**: `just test` (100% pass under ASan/UBSan), `just lint`, and `just check` pass with zero warnings.
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `lesson-extraction` skill.
+4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

@@ -1,9 +1,9 @@
 ---
-name: technique-to-roadmap
+name: learn-technique-to-roadmap
 description: >-
   Identify a C or systems programming technique from the learner's description, explain it briefly,
   and propose a small exercise for the trash-gather roadmap. Edit the roadmap after the learner
-  approves the proposal. Use roadmap-milestone for routine roadmap maintenance.
+  approves the proposal. Use milestone-plan for routine roadmap maintenance.
 ---
 
 # Technique to Roadmap
@@ -18,5 +18,5 @@ description: >-
 ## Apply the approved proposal
 
 1. Treat a clear instruction such as “add it” as approval of the concrete proposal in context. Treat questions, feedback, and interest in the technique as discussion. If approval is ambiguous, ask what the learner wants to add.
-1. Use [roadmap-milestone](../roadmap-milestone/SKILL.md) to apply the approved change. Keep the exercise focused on the observable contract, preserve learner ownership of `src/`, and leave unrelated milestones outside the edit.
+1. Use [milestone-plan](../milestone-plan/SKILL.md) to apply the approved change. Keep the exercise focused on the observable contract, preserve learner ownership of `src/`, and leave unrelated milestones outside the edit.
 1. Run `just update-dag` and `just lint-roadmap` after roadmap edits. Report the resulting placement with links and summarize the checks. If an existing exercise already covers the proposal as written, point the learner to it.

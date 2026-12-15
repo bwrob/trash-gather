@@ -1,4 +1,4 @@
-# Socratic Code Review Response Template (`.agents/skills/c-expert/resources/review_response_template.md`)
+# Socratic Code Review Response Template (`.agents/skills/learn-c/resources/review_response_template.md`)
 
 Use the full checklist during review. Report the consequential findings and one question for the next turn.
 
