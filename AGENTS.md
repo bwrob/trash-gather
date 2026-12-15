@@ -28,7 +28,8 @@ ______
 
 ## 3. Tooling & Conventions
 
+- **Skill discovery**: Project workflows live in `.agents/skills/<name>/SKILL.md`. Use the client's skill loader if available. Otherwise, open the relevant `SKILL.md` before starting and resolve its supporting links from that file's directory.
+- **Additional skills**: Use [`roadmap-milestone`](.agents/skills/roadmap-milestone/SKILL.md) for roadmap changes, [`performance-benchmarking`](.agents/skills/performance-benchmarking/SKILL.md) for benchmarks, and [`libgen-resource`](.agents/skills/libgen-resource/SKILL.md) when adding literature missing from the bibliography.
 - **Commands**: Run `just --list` for the authoritative command list (key gates: `just test`, `just coverage`, `just lint`, `just check`, `just build`, `just bench-build`).
-- **CLI Utilities**: Use `just struct-layout`, `just godbolt`, `just cpython-view`, `just cpython-search`, and `just rag-search` (or the `literature-rag` MCP server) on demand.
-- **File Links in Responses**: Use absolute `file://` URIs with numeric line hashes (no `L` prefix, so the user's editor jumps directly to the line):
-  `[<relative-path>:<line>](file:///<absolute-path>#<line>)`
+- **CLI Utilities**: Use `just struct-layout`, `just godbolt`, `just cpython-view`, and `just cpython-search` on demand. For literature, use [`literature-rag`](resources/README.md#model-context-protocol-mcp-integration) if connected, or run `just rag-search "<query>"` from the repository root.
+- **File references**: Include the repository-relative path and line number. Use the client's clickable file-link syntax when supported.

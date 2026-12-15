@@ -2,7 +2,7 @@
 name: initialize
 description: >-
   Orchestrates milestone initialization: verifies DAG prerequisites, switches to
-  milestone/<hash>-<slug>, marks status In Progress, presents scope/memory layout/invariants
+  the milestone branch, marks status In Progress, presents scope/memory layout/invariants
   and foundation readings, unconditionally stops, and conducts an optional open-ended
   systems pre-check one question at a time in the next turn.
 ---
@@ -42,7 +42,7 @@ Present a concise, high-density briefing following [resources/briefing_template.
 ### Mandatory Unconditional Stop
 
 - **STOP** at the end of Phase 3.
-- Do **not** call `ask_question` or ask any pre-check questions in this turn.
+- Save all pre-check questions for a subsequent turn.
 - Invite the developer to review the briefing and reply when ready for the pre-check (or to skip straight to coding).
 
 ______

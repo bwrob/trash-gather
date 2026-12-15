@@ -2,7 +2,7 @@
 """Model Context Protocol (MCP) Server for Literature RAG.
 
 Exposes local semantic search and page extraction tools over standard I/O (stdio)
-for Antigravity agents paired on systems programming and memory management.
+for systems programming and memory management tutoring.
 Dynamically resolves book metadata from resources/references.bib.
 """
 
@@ -219,4 +219,6 @@ def get_book_toc(book_slug: str) -> str:
 
 
 if __name__ == "__main__":
+    # Keep document diagnostics off the JSON-RPC transport.
+    pymupdf.set_messages(stream=sys.stderr)
     mcp.run()

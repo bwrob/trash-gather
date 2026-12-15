@@ -31,7 +31,7 @@ ______
    - Mark `Completed` in `roadmap/<hash>_<slug>.md` and `✅ Completed` / `:::completed` in `roadmap/README.md`.
    - Verify with `just lint-roadmap`.
 1. **Format, Static Analysis & Hooks**:
-   - Run `just format`, `just lint`, `just bench-build`, and `just check` (`uv run prek run --all-files`).
+   - Run `just format-check`, `just lint`, `just bench-build`, and `just check` (`uv run prek run --all-files`). If formatting fails in `src/`, report the files for the developer to format.
 1. **Commit & Push**:
    - Inspect `git status`, commit using [resources/commit_template.txt](./resources/commit_template.txt), and push (`git push -u origin <branch>`).
 1. **PR Creation**:
