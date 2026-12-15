@@ -73,28 +73,3 @@ void frame_reference_object(
     frame_t *frame,
     object_t *obj
 );
-
-// Garbage collection
-
-void vm_mark(
-    void
-);
-void vm_trace(
-    void
-);
-void vm_sweep(
-    void
-);
-
-void vm_collect_garbage(
-    void
-);
-
-void trace_blacken_object(
-    object_t *obj,
-    ptr_stack_t *gray_objects
-);
-void trace_mark_object(
-    object_t *obj,
-    ptr_stack_t *gray_objects
-);

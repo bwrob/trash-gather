@@ -6,6 +6,7 @@
 
 #include "bootlib.h"
 #include "munit.h"
+#include "vm/gc.h"
 #include "vm/vm.h"
 #include "vm_objects/list.h"
 #include "vm_objects/object.h"
@@ -427,7 +428,7 @@ munit_case(
         object_refcount_dec(list_b);
 
         // Run cycle collector to sweep cyclic garbage
-        vm_collect_garbage();
+        gc_collect();
         assert_true(boot_is_freed(self_list));
         assert_true(boot_is_freed(list_a));
         assert_true(boot_is_freed(list_b));
@@ -653,6 +654,23 @@ static void noop_visitor(
 }
 
 /**
+ * @brief Visitor callback that counts every visited child edge in a caller-owned
+ * size_t counter.
+ *
+ * @param child The visited child object pointer.
+ * @param ctx Pointer to a size_t edge counter.
+ */
+static void count_child_visitor(
+    object_t *child,
+    void *ctx
+)
+{
+    (void)child;
+    size_t *count = (size_t *)ctx;
+    (*count)++;
+}
+
+/**
  * @brief Adversarial test: object_visit_children safely handles NULL objects,
  * NULL visitors, empty containers, and all non-container object kinds without
  * invoking the callback.
@@ -748,6 +766,55 @@ munit_case(
     }
 );
 
+/**
+ * @brief Adversarial test: two distinct visitors (counting and recording) given
+ * separate caller-owned contexts observe the same edges on a small object graph
+ * while keeping their state independent.
+ */
+munit_case(
+    RUN,
+    test_visit_children_independent_callback_contexts,
+    {
+        vm_new();
+
+        object_t *leaf1 = integer_new(10);
+        object_t *leaf2 = string_new("edge");
+        object_t *inner = tuple_new_2(leaf1, leaf2);
+        object_t *root = list_new(3);
+        list_set(root, 0, inner);
+        list_set(root, 2, leaf1); // slot 1 remains NULL
+
+        size_t root_count = 0;
+        size_t inner_count = 0;
+        visit_record_t root_rec = {.count = 0};
+        visit_record_t inner_rec = {.count = 0};
+
+        // Visit root with counting callback, then recording callback
+        object_visit_children(root, count_child_visitor, &root_count);
+        object_visit_children(root, record_child_visitor, &root_rec);
+
+        // Visit inner with its own independent contexts
+        object_visit_children(inner, count_child_visitor, &inner_count);
+        object_visit_children(inner, record_child_visitor, &inner_rec);
+
+        // Both callbacks observe the exact same edge counts and targets
+        assert_size(root_count, ==, 3);
+        assert_size(root_rec.count, ==, 3);
+        assert_ptr_equal(root_rec.visited[0], inner);
+        assert_null(root_rec.visited[1]);
+        assert_ptr_equal(root_rec.visited[2], leaf1);
+
+        // Inner contexts remained independent of root contexts
+        assert_size(inner_count, ==, 2);
+        assert_size(inner_rec.count, ==, 2);
+        assert_ptr_equal(inner_rec.visited[0], leaf1);
+        assert_ptr_equal(inner_rec.visited[1], leaf2);
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest object_tests[] = {
     munit_test("/field_exists", test_field_exists),
     munit_test("/marked_is_false", test_marked_is_false),
@@ -779,6 +846,10 @@ MunitTest object_tests[] = {
     munit_test(
         "/visit_children_containers_and_sparse_list",
         test_visit_children_containers_and_sparse_list
+    ),
+    munit_test(
+        "/visit_children_independent_callback_contexts",
+        test_visit_children_independent_callback_contexts
     ),
     munit_null_test,
 };

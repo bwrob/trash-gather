@@ -6,6 +6,7 @@
 
 #include "bootlib.h"
 #include "munit.h"
+#include "vm/gc.h"
 #include "vm/vm.h"
 #include "vm_objects/object.h"
 
@@ -24,13 +25,13 @@ munit_case(
 
         object_t *s = string_new("I wish I knew how to read.");
         frame_reference_object(f1, s);
-        vm_collect_garbage();
+        gc_collect();
         // nothing should be collected because
         // we haven't freed the frame
         assert(!boot_is_freed(s));
 
         frame_free(vm_frame_pop());
-        vm_collect_garbage();
+        gc_collect();
         assert_true(boot_is_freed(s));
 
         vm_free();
@@ -74,7 +75,7 @@ munit_case(
 
         // only free the top frame (f3)
         frame_free(vm_frame_pop());
-        vm_collect_garbage();
+        gc_collect();
         assert_true(boot_is_freed(s3));
         assert_false(boot_is_freed(s1));
         assert_false(boot_is_freed(s2));
@@ -83,7 +84,7 @@ munit_case(
         // because its final frame hasn't been freed
         frame_free(vm_frame_pop());
         frame_free(vm_frame_pop());
-        vm_collect_garbage();
+        gc_collect();
         assert_true(boot_is_freed(s1));
         assert_true(boot_is_freed(s2));
         assert_true(boot_is_freed(s3));
@@ -195,10 +196,10 @@ munit_case(
         object_t *obj = integer_new(42);
         frame_t *f = vm_new_frame();
         frame_reference_object(f, obj);
-        vm_mark();
+        gc_mark();
 
         boot_set_fail_alloc_after(0);
-        vm_trace();
+        gc_trace();
         assert_true(boot_fail_alloc_triggered());
 
         vm_free();
@@ -234,7 +235,7 @@ munit_case(
         assert_false(boot_is_freed(arr_a));
         assert_false(boot_is_freed(arr_b));
 
-        vm_collect_garbage();
+        gc_collect();
 
         // Cycle must be reclaimed by the hybrid collector
         assert_true(boot_is_freed(arr_a));
@@ -264,7 +265,7 @@ munit_case(
         frame_free(vm_frame_pop());
         assert_false(boot_is_freed(self_arr));
 
-        vm_collect_garbage();
+        gc_collect();
 
         assert_true(boot_is_freed(self_arr));
         assert_size(vm->objects->count, ==, 0);
@@ -301,7 +302,7 @@ munit_case(
         // Pop and destroy the dead frame
         frame_free(vm_frame_pop());
 
-        vm_collect_garbage();
+        gc_collect();
 
         assert_true(boot_is_freed(a));
         assert_true(boot_is_freed(b));
@@ -334,7 +335,7 @@ munit_case(
         list_set(arr, 3, val3);
 
         frame_free(vm_frame_pop());
-        vm_collect_garbage();
+        gc_collect();
 
         assert_true(boot_is_freed(arr));
         assert_true(boot_is_freed(val0));
@@ -373,7 +374,7 @@ munit_case(
         list_set(n3, 1, tail);
 
         frame_free(vm_frame_pop());
-        vm_collect_garbage();
+        gc_collect();
 
         assert_true(boot_is_freed(n1));
         assert_true(boot_is_freed(n2));
@@ -411,7 +412,7 @@ munit_case(
         assert_false(boot_is_freed(list));
         assert_false(boot_is_freed(tup));
 
-        vm_collect_garbage();
+        gc_collect();
 
         assert_true(boot_is_freed(list));
         assert_true(boot_is_freed(tup));
@@ -439,13 +440,13 @@ munit_case(
         stack_push(vm_get_current()->objects, NULL);
 
         // mark() encounters NULL in frame references
-        vm_mark();
+        gc_mark();
 
         // trace() encounters NULL in objects list
-        vm_trace();
+        gc_trace();
 
         // sweep() encounters NULL in objects list during pass 2
-        vm_sweep();
+        gc_sweep();
 
         // Remove the NULL from objects list so clean teardown succeeds
         stack_pop(vm_get_current()->objects);
@@ -473,7 +474,7 @@ munit_case(
         assert_not_null(none1);
 
         // Run garbage collection when None has no frame references
-        vm_collect_garbage();
+        gc_collect();
 
         assert(!boot_is_freed(none1));
         object_t *none2 = none_get();
@@ -496,7 +497,7 @@ munit_case(
         assert_not_null(t1);
 
         // Run garbage collection when empty tuple has no frame references
-        vm_collect_garbage();
+        gc_collect();
 
         assert(!boot_is_freed(t1));
         object_t *t2 = tuple_new_0();
@@ -526,7 +527,7 @@ munit_case(
         list_set(list_b, 0, list_a);
 
         // Cycle is unrooted (not in any frame)
-        vm_collect_garbage();
+        gc_collect();
 
         assert_true(boot_is_freed(list_a));
         assert_true(boot_is_freed(list_b));
@@ -580,7 +581,7 @@ munit_case(
         }
 
         // Run GC while referenced on frames
-        vm_collect_garbage();
+        gc_collect();
         assert(!boot_is_freed(none));
         assert(!boot_is_freed(t0));
 
@@ -592,7 +593,7 @@ munit_case(
         }
 
         // Run GC after all frames are popped
-        vm_collect_garbage();
+        gc_collect();
         assert(!boot_is_freed(none));
         assert(!boot_is_freed(t0));
 
@@ -613,10 +614,10 @@ munit_case(
         // Calling GC and VM routines when no VM is active must safely return without
         // crashing
         vm_free();
-        vm_mark();
-        vm_trace();
-        vm_sweep();
-        vm_collect_garbage();
+        gc_mark();
+        gc_trace();
+        gc_sweep();
+        gc_collect();
 
         vm_frame_push(NULL);
         assert_null(vm_frame_pop());
@@ -672,7 +673,7 @@ munit_case(
         assert_int(live_tail->refcount, ==, 2);
 
         // Run GC: cycle A-B-C is unrooted and must be collected
-        vm_collect_garbage();
+        gc_collect();
 
         assert_true(boot_is_freed(node_a));
         assert_true(boot_is_freed(node_b));
@@ -692,7 +693,7 @@ munit_case(
         frame_free(vm_frame_pop());
 
         // Second GC sweep reclaims live_tail
-        vm_collect_garbage();
+        gc_collect();
         assert_true(boot_is_freed(live_tail));
 
         assert_false(boot_is_freed(none));
@@ -716,6 +717,149 @@ munit_case(
         assert_true(boot_fail_alloc_triggered());
         boot_reset_fail_alloc();
 
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: verify gc_sweep compacts vm->objects and
+ * re-synchronizes tracker_id on surviving objects so subsequent refcount
+ * untracking and repeated gc_collect() passes work without stale indices.
+ */
+munit_case(
+    RUN,
+    test_gc_compaction_resyncs_tracker_ids,
+    {
+        vm_new();
+        vm_t *vm = vm_get_current();
+        frame_t *frame = vm_new_frame();
+
+        // Interleave dead and live objects so compaction shifts indices
+        object_t *dead0 = integer_new(0);
+        object_t *live1 = integer_new(1);
+        object_t *dead2 = string_new("gone");
+        object_t *live3 = string_new("stay");
+        object_t *dead4 = integer_new(4);
+        object_t *live5 = float_new(5.5f);
+
+        frame_reference_object(frame, live1);
+        frame_reference_object(frame, live3);
+        frame_reference_object(frame, live5);
+
+        // Drop local references to survivors so only the frame owns them
+        object_refcount_dec(live1);
+        object_refcount_dec(live3);
+        object_refcount_dec(live5);
+
+        gc_collect();
+
+        assert_true(boot_is_freed(dead0));
+        assert_true(boot_is_freed(dead2));
+        assert_true(boot_is_freed(dead4));
+        assert_size(vm->objects->count, ==, 3);
+
+        // Every survivor must have tracker_id matching its compacted slot and
+        // is_marked reset to false
+        for (size_t i = 0; i < vm->objects->count; i++)
+        {
+            object_t *obj = vm->objects->data[i];
+            assert_not_null(obj);
+            assert_size(obj->tracker_id, ==, i);
+            assert_false(obj->is_marked);
+        }
+
+        // Consecutive gc_collect() must be idempotent
+        gc_collect();
+        assert_size(vm->objects->count, ==, 3);
+        assert_false(live1->is_marked);
+        assert_false(live3->is_marked);
+        assert_false(live5->is_marked);
+
+        // Popping the frame decrefs compacted survivors to 0; vm_untrack_object
+        // must clear their compacted tracker slots cleanly
+        frame_free(vm_frame_pop());
+        assert_true(boot_is_freed(live1));
+        assert_true(boot_is_freed(live3));
+        assert_true(boot_is_freed(live5));
+
+        gc_collect();
+        assert_size(vm->objects->count, ==, 0);
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: dead containers allocated both before and after a
+ * live child both decref the live child during sweep Pass 1 without premature
+ * unmarking, and releasing the last live reference frees the child immediately.
+ */
+munit_case(
+    RUN,
+    test_gc_dead_containers_before_and_after_live_child,
+    {
+        vm_new();
+        frame_t *frame = vm_new_frame();
+
+        // Dead self-cycle allocated BEFORE the live child
+        object_t *dead_before = list_new(2);
+        object_t *live_child = string_new("shared_survivor");
+        // Dead self-cycle allocated AFTER the live child
+        object_t *dead_after = list_new(2);
+
+        frame_reference_object(frame, live_child);
+
+        list_set(dead_before, 0, dead_before);
+        list_set(dead_before, 1, live_child);
+        list_set(dead_after, 0, dead_after);
+        list_set(dead_after, 1, live_child);
+
+        // Drop local references: dead cycles stay alive only via self-refs;
+        // live_child has refcount == 3 (frame + dead_before + dead_after)
+        object_refcount_dec(dead_before);
+        object_refcount_dec(dead_after);
+        object_refcount_dec(live_child);
+        assert_size(live_child->refcount, ==, 3);
+
+        gc_collect();
+
+        assert_true(boot_is_freed(dead_before));
+        assert_true(boot_is_freed(dead_after));
+        assert_false(boot_is_freed(live_child));
+        assert_false(live_child->is_marked);
+        assert_size(live_child->refcount, ==, 1);
+
+        // Freeing the frame must immediately reclaim live_child via refcounting
+        // without relying on vm_free()
+        frame_free(vm_frame_pop());
+        assert_true(boot_is_freed(live_child));
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: GC phase entry points safely no-op on an empty VM
+ * with zero frames and zero tracked objects.
+ */
+munit_case(
+    RUN,
+    test_gc_empty_vm_phases,
+    {
+        vm_new();
+        vm_t *vm = vm_get_current();
+
+        gc_mark();
+        gc_trace();
+        gc_sweep();
+        gc_collect();
+
+        assert_size(vm->objects->count, ==, 0);
+        assert_size(vm->frames->count, ==, 0);
+
+        vm_free();
         assert(boot_all_freed());
     }
 );
@@ -756,5 +900,14 @@ MunitTest vm_tests[] = {
     munit_test("/operations_without_active_vm", test_vm_operations_without_active_vm),
     munit_test("/gc_mesh_cycle_with_immortals", test_gc_mesh_cycle_with_immortals),
     munit_test("/persistent_alloc_failure", test_vm_persistent_alloc_failure),
+    munit_test(
+        "/gc_compaction_resyncs_tracker_ids",
+        test_gc_compaction_resyncs_tracker_ids
+    ),
+    munit_test(
+        "/gc_dead_containers_before_and_after_live_child",
+        test_gc_dead_containers_before_and_after_live_child
+    ),
+    munit_test("/gc_empty_vm_phases", test_gc_empty_vm_phases),
     munit_null_test,
 };
