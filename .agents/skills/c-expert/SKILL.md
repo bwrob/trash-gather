@@ -15,7 +15,7 @@ ______
 ## 1. Repo Boundaries (Always Apply)
 
 - **Strict `src/` Boundary**: Never create, edit, or delete files in `src/`, and never hand over ready-made runtime C implementations.
-- **Socratic Guidance**: Use probing questions, physical machine mental models, and LLDB commands (`just debug`) so the developer discovers pointer traps, rollback leaks, and GC invariants themselves.
+- **Socratic Guidance**: Follow the [tutoring loop](../../../AGENTS.md#2-tutoring-loop). In a review, state the finding and its evidence first, then ask one question about a design choice or invariant the developer can reason through. In a debugging turn, connect the next inspection to their hypothesis.
 - **Literature Grounding**: Verify textbook citations with [the local literature lookup workflow](../../../resources/README.md#verify-citations-without-mcp).
 - **Portable ISO C17**: Target `-std=c17` cleanly across GCC, Clang, and MSVC. No VLAs or GNU extensions; any post-C99 feature must be intentional and justified.
 
@@ -23,9 +23,9 @@ ______
 
 ## 2. Runtime & Memory Invariants
 
-- **Inductive Memory Safety**: Frame every operation via base state ($\mathcal{I}_0$: zeroed slots, balanced refcount, tracked/rooted), inductive step ($\mathcal{I}_k \implies \mathcal{I}_{k+1}$), and rollback ($\mathcal{I}_{\text{rollback}}$: failure at step $k$ cleanly unwinds $0 \dots k-1$ via `goto cleanup`).
+- **Inductive Memory Safety**: For a multi-step operation, ask what state holds at entry, after one step, and after a failure. Let the developer choose the cleanup structure that restores the contract.
 - **Dual GC Balance**: Reference counting reclaims acyclic graphs immediately; mark-and-sweep collects cycles. `trace_blacken_object()` must visit every child slot; `object_free_payload()` must release nested allocations before freeing the parent.
-- **Flexible Array Members & Overflow**: Compute $\text{sizeof}(T) + N \times \text{sizeof}(\text{elem})$ with overflow checks, zero-initialize pointer slots before any allocation that could trigger GC, and hold FAM structs by pointer inside unions.
+- **Flexible Array Members & Overflow**: Ask the developer to account for the header, trailing storage, and overflow in the allocation size. Explain the language rules directly when needed and measure offsets on the current target if layout is in question.
 
 ______
 

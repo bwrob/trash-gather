@@ -2,8 +2,8 @@
 name: initialize
 description: >-
   Orchestrates milestone initialization: verifies DAG prerequisites, switches to
-  the milestone branch, marks status In Progress, presents scope/memory layout/invariants
-  and foundation readings, unconditionally stops, and conducts an optional open-ended
+  the milestone branch, marks status In Progress, presents the contract and first task,
+  unconditionally stops, and conducts an optional open-ended
   systems pre-check one question at a time in the next turn.
 ---
 
@@ -28,16 +28,13 @@ ______
 
 ______
 
-## Phase 3: Architectural Briefing & Unconditional Stop
+## Phase 3: Milestone Briefing & Unconditional Stop
 
-Present a concise, high-density briefing following [resources/briefing_template.md](./resources/briefing_template.md):
+Use the [briefing template](./resources/briefing_template.md) and the [tutoring loop](../../../AGENTS.md#2-tutoring-loop).
 
-1. **Pedagogical Point & Learning Aims**: Why this milestone exists and what mental models it builds.
-1. **Scope & API Contract**: Function prototypes, parameter ownership (borrowed vs. owned), and return contracts.
-1. **Byte-Offset Memory Diagram & Hardware Mechanics**: Field offsets, padding/alignment, cache lines, and allocation behavior.
-1. **Inductive Invariants**: Base ($\mathcal{I}_0$), inductive step ($\mathcal{I}_k \implies \mathcal{I}_{k+1}$), and failure rollback ($\mathcal{I}_{\text{rollback}}$).
-1. **Micro-Loop Plan**: Break multi-operation milestones into sequential `implement A -> test A -> green -> B` steps.
-1. **Before-Goal Readings**: Use the milestone's Section 6 references to locate relevant passages. Verify chapters and pages using the [literature lookup workflow](../../../resources/README.md#verify-citations-without-mcp).
+1. State the learning goal and the first operation's observable contract, including ownership and failure behavior where relevant. Include signatures when an established interface requires them.
+1. Set up one concrete case and identify the first small task. Save proposed representations, growth policies, or cleanup sequences for after the developer's sketch or a request for a hint.
+1. Offer a reading from the milestone's Section 6 if it helps with the first task. Use the [literature lookup workflow](../../../resources/README.md#verify-citations-without-mcp) to verify the reference.
 
 ### Mandatory Unconditional Stop
 
@@ -49,9 +46,6 @@ ______
 
 ## Phase 4: Optional Pre-Check (Subsequent Turn Only)
 
-1. If the developer hasn't chosen, ask whether they want a quick systems pre-check or to jump straight into `src/`.
-1. If they opt in:
-   - Ask **ONE open-ended question at a time** in plain text (no multiple choice), max 2–3 questions total.
-   - Focus on concrete physical/machine consequences (calling conventions, alignment, pointer invalidation, rollback state), not trivia.
-   - If there's a gap, give a brief physical mental model with a small diagram; otherwise acknowledge mastery and move on.
+1. Treat a design sketch or an explicit request to start coding as a choice. If the developer has yet to choose, offer the pre-check once.
+1. If they opt in, ask one open-ended prediction about the concrete case and wait for their answer. Discuss what their reasoning explains, and use a focused observation or hint for any remaining gap.
 1. Hand off to the developer for **Step 1: Code Must Compile** (`just build`).

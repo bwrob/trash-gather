@@ -17,30 +17,30 @@ ______
 
 ## 2. Architectural Design & Invariants
 
-1. **Memory Layout & Pointer Graph**: Detailed data structures, struct definitions, ASCII diagrams, or memory models.
-1. **Core Systems Invariants**: Rules that must never be violated (e.g. NULL safety, lifecycle ownership, allocation boundaries, tracking registration).
-1. **Architectural Trade-offs**: Analysis of design trade-offs (e.g. CPU vs memory, cache locality vs indirection, complexity vs safety).
+1. **Established constraints**: State any required interface or existing representation that the milestone builds on.
+1. **Core systems invariants**: State what must hold at entry, after success, and after failure where applicable. Include ownership, valid inputs, and observable results.
+1. **Design choices**: Identify decisions the developer will make and what evidence can distinguish the options. Put optional layouts and worked examples behind a collapsible hint if they help.
 
 ______
 
 ## 3. Systems Concepts & Guiding Questions
 
 1. **Underlying Theory**: Key computer science and systems programming principles (e.g. tri-color marking, weak generational hypothesis, open addressing).
-1. **Socratic Inquiries**: Guiding questions to prompt self-discovery on failure modes, undefined behavior, and edge cases.
-1. **Failure Modes & Pitfalls**: Common traps (e.g. use-after-free, memory fragmentation, uninitialized slots).
+1. **First prediction**: Set up one specific input or state transition and ask what the developer expects to observe.
+1. **Follow-up case**: Change one assumption, such as ownership or the allocation failure point, and let the developer apply the same invariant.
 
 ______
 
 ## 4. Implementation Steps & Touchpoints
 
-1. **Step-by-Step Execution Sequence**: Ordered, incremental tasks to implement the milestone.
-1. **File Touchpoints**: Exact file paths affected across `src/`, `tests/`, and `bench/`.
+1. **Micro-loops**: Order the work by independently verifiable behavior. Begin with one operation and its first useful test.
+1. **File touchpoints**: Link to the current code the developer will inspect and the tests the agent will maintain.
 
 ______
 
 ## 5. Verification & Acceptance Criteria
 
-1. **Unit & Adversarial Tests**: Specific tests in `tests/` to write or run (boundary conditions, stress tests, failure simulations).
+1. **Unit & Adversarial Tests**: Specify observable acceptance cases (boundary conditions, stress tests, failure simulations). Let the developer predict a result before revealing the observation during tutoring.
 1. **Zero-Leak Guarantee**: Explicit assertion that all allocations are tracked and confirmed freed via `assert(boot_all_freed())`.
 1. **Tooling Quality Gates**: `just test` (100% pass with ASan/UBSan), `just lint` (`clang-tidy` + docstrings), `just check` (all prek hooks).
 1. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.

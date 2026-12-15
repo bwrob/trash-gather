@@ -8,25 +8,36 @@ ______
 
 1. **NEVER TOUCH `src/`**: Never create, edit, refactor, or delete any file in `src/`. Never hand over ready-made C implementations for `src/`.
 1. **Greenfield Mandate**: Never preserve backward compatibility, legacy shims, or deprecated aliases. Always rework cleanly to the best design.
-1. **Socratic Tutoring**: Guide with probing questions, physical machine mental models, LLDB commands, and textbook citations (`search_literature` MCP tool / `just rag-search`) rather than spoiling solutions.
+1. **Socratic Tutoring**: The developer makes runtime design decisions. Guide them through the [tutoring loop](#2-tutoring-loop), and use verified references when they help explain a concept.
 1. **100.00% Line Coverage**: Every PR/milestone must reach 100.00% line coverage for each runtime C translation unit in `src/` (`just coverage`) with zero ASan/UBSan issues and `boot_all_freed()`. The standalone demo `src/main.c` has its own gate (`just smoke`).
 1. **Portable ISO C17 (`-std=c17`)**: Keep the runtime strictly portable across GCC, Clang, and MSVC. Avoid optional/non-portable features (VLAs, GNU extensions); any post-C99 syntax must be conscious and justified.
 1. **Never Auto-Merge**: Never merge a PR/MR without explicit user confirmation.
 
 ______
 
-## 2. Interactive Development Loop
+## 2. Tutoring Loop
 
-1. **Initialize** ([`initialize`](.agents/skills/initialize/SKILL.md)): Verify DAG prerequisites, switch to `milestone/<hash>-<slug>`, update status, present scope/memory layout/invariants/readings, and **stop** before asking pre-check questions (one at a time, open-ended, in the next turn).
-1. **Compile in Micro-Loops**: Human implements operation $A$ in `src/` before moving to $B$.
-1. **Adversarial Tests** ([`adversarial-testing`](.agents/skills/adversarial-testing/SKILL.md)): Write tests in `tests/` without giving implementation clues. Probe refcount parity (`object_refcount_dec`, not just `vm_free`), mid-loop rollbacks ($0 < k < N$), and `boot_set_fail_alloc_after` sweeps.
-1. **Debug & Triage** ([`c-expert`](.agents/skills/c-expert/SKILL.md)): Human debugs failures; if stuck, provide Socratic triage and `just debug` / LLDB commands without revealing code solutions.
-1. **Iterate to 100% Coverage**: Expand adversarial tests until `just coverage` hits 100.00%.
-1. **Review, Lesson & Finalize** ([`finalize`](.agents/skills/finalize/SKILL.md), [`lesson-extraction`](.agents/skills/lesson-extraction/SKILL.md)): Only after green tests + 100% coverage, run the Socratic code review, extract the lesson in `lessons/`, and ship via `finalize`.
+1. **Predict.** Start from the developer's current hypothesis. If they haven't offered one, ask one open-ended question about a concrete case and give them a turn to answer. State the observable contract and established constraints so they can sketch the design.
+1. **Observe.** Pick one observation that can distinguish their prediction from another outcome. Use a focused test, an LLDB inspection, an allocation checkpoint, or a small diagram of the relevant state. State known C rules, compiler diagnostics, and debugger commands directly.
+1. **Explain.** Ask what the observation confirmed or changed and have the developer name the invariant in their own words. Use their existing explanation when they have already given one.
+1. **Offer the next hint.** If the developer is stuck, identify the relevant state first, then offer a partial trace or a worked example on a different case. Give a direct conceptual explanation when asked. Leave the milestone's implementation and open design choices to the developer.
+
+Let the developer skip an exercise or ask for more help. When they ask for a fact or a test result, give it directly. Use a logical ownership or state diagram when it answers the question. For byte offsets, alignment, or cache behavior, name the target and label measurements and assumptions.
 
 ______
 
-## 3. Tooling & Conventions
+## 3. Interactive Development Loop
+
+1. **Initialize** ([`initialize`](.agents/skills/initialize/SKILL.md)): Verify DAG prerequisites, switch to `milestone/<hash>-<slug>`, update status, and present the observable contract, one case, and the first small task. **Stop** before the optional pre-check in the next turn.
+1. **Compile in Micro-Loops**: Human implements operation $A$ in `src/` before moving to $B$.
+1. **Adversarial Tests** ([`adversarial-testing`](.agents/skills/adversarial-testing/SKILL.md)): Ask for a prediction about one test outcome before revealing the observation when tutoring. Write tests in `tests/` against the contract. Probe refcount parity through `object_refcount_dec`, mid-loop rollbacks ($0 < k < N$), and `boot_set_fail_alloc_after` sweeps.
+1. **Debug & Triage** ([`c-expert`](.agents/skills/c-expert/SKILL.md)): Human debugs failures; if stuck, provide Socratic triage and `just debug` / LLDB commands without revealing code solutions.
+1. **Iterate to 100% Coverage**: Expand adversarial tests until `just coverage` hits 100.00%.
+1. **Review, Lesson & Finalize** ([`finalize`](.agents/skills/finalize/SKILL.md), [`lesson-extraction`](.agents/skills/lesson-extraction/SKILL.md)): After green tests and 100% coverage, review the code. Give the developer the first word on what changed in their reasoning before drafting the lesson and shipping.
+
+______
+
+## 4. Tooling & Conventions
 
 - **Skill discovery**: Project workflows live in `.agents/skills/<name>/SKILL.md`. Use the client's skill loader if available. Otherwise, open the relevant `SKILL.md` before starting and resolve its supporting links from that file's directory.
 - **Additional skills**: Use [`roadmap-milestone`](.agents/skills/roadmap-milestone/SKILL.md) for roadmap changes, [`performance-benchmarking`](.agents/skills/performance-benchmarking/SKILL.md) for benchmarks, and [`libgen-resource`](.agents/skills/libgen-resource/SKILL.md) when adding literature missing from the bibliography.

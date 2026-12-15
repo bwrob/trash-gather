@@ -317,7 +317,7 @@ ______
    - **Status:** ⏳ In Progress
    - **Difficulty:** 1 / 5
    - **Prerequisites:** [`b81f9a7`](b81f9a7_polymorphic_sequence_length.md)
-   - **Focus:** Transform `list_t` into a dynamically resizable sequence supporting `list_append()`, `list_insert()`, and `list_pop()` with amortized $O(1)$ geometric growth and `memmove` overlapping memory shifts.
+   - **Focus:** Grow and mutate a list while preserving element order and ownership, with amortized $O(1)$ append.
 
 1. **[Variadic Object Packing Constructors](5b538ed_variadic_tuple_and_list_pack.md)**
 

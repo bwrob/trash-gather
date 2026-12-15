@@ -21,8 +21,8 @@ ______
 
 ## 2. Pitfalls, Failure Modes & Diagnosis
 - Detail the exact failure mode or theoretical dilemma.
-- Include concrete AddressSanitizer, UBSan, or compiler error diagnostics.
-- Explain *why* naive or intuitive approaches inevitably fail (e.g., why single-pass iteration cannot deallocate arbitrary parent/child graphs).
+- Include the observation that drove the diagnosis, such as a sanitizer diagnostic, a failed assertion, or a debugger inspection.
+- Capture the developer's original expectation and what changed if they shared that reasoning.
 
 ---
 
@@ -33,17 +33,16 @@ ______
 
 ---
 
-## 4. Hardware & Silicon Mechanics (What the Machine Did)
-- Physical memory layout: struct padding holes, CPU word alignment (8-byte boundaries), and bus transaction efficiency.
-- CPU Cache Locality: Cache line chunking (64-byte chunks), spatial/temporal locality, and L1/L2 hits vs cache miss stalls.
-- Branch Prediction & CPU Pipeline: Branch predictor behavior (e.g. monomorphic vs polymorphic dispatch tables, predicted branches in error guards).
-- Virtual Memory & MMU: Page boundaries (4 KB), bitmasks, address translation, and TLB efficiency.
+## 4. What Changed in Memory
+- Illustrate the relevant ownership, lifetime, or state transition.
+- Include layout or hardware details when they explain the outcome. Name the target and label measurements and assumptions.
 
 ---
 
 ## 5. Tooling Insights & Workflow Takeaways
 - What role did the tooling play in accelerating discovery? (e.g., ASan shadow bytes, `bootlib` leak tracking, `just test-filter`, `lldb` watchpoints).
 - What testing heuristics or assertions caught the issue?
+- Offer one short prediction about a new case and place its explanation after the prompt.
 
 ---
 

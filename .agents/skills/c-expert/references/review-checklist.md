@@ -9,8 +9,9 @@ ______
 When reviewing code written by the human developer:
 
 - **Never Hand Over Ready-Made Code**: Do not provide copy-paste implementations for runtime source files.
-- **Formulate Probing Inquiries**: Guide the developer to discover edge cases, memory leaks, and pointer hazards through targeted systems questions.
-- **Ground in First Principles**: Reference memory layout, cache mechanics, C standards (C99/C17 §), and formal ownership contracts.
+- **Show the evidence**: Report confirmed defects and compiler or sanitizer messages directly. For a hypothesis, name the evidence that would confirm or disprove it.
+- **Ask one follow-up**: Choose the consequential ownership or state transition the developer can reason through. Use the [tutoring loop](../../../../AGENTS.md#2-tutoring-loop) if they want help working through it.
+- **Choose the relevant model**: Start with the ownership contract or language rule. Bring in measured layout or hardware behavior when it explains the finding.
 
 ### Socratic Review Question Templates
 

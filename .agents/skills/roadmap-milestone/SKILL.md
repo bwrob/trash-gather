@@ -37,7 +37,7 @@ ______
 1. **Enumerated Progression**: Roadmaps must always use enumerated lists (`1.`, `2.`, `3.`), never unstructured bullet points. Learning systems programming requires a clear, ordered sequence of operations.
 1. **Small, Verifiable Steps**: Each milestone must be small enough to implement and verify within a single focused session.
 1. **Zero-Regression Invariant**: Every milestone must keep existing tests passing (`just test`, `boot_all_freed()`, `just lint`, `just check`).
-1. **Socratic Integration**: Milestones provide guiding questions, invariant checklists, and architectural boundaries rather than handing over ready-made snippets for `src/`.
+1. **Socratic Integration**: Follow the [tutoring loop](../../../AGENTS.md#2-tutoring-loop). State the observable contract and give the developer a concrete case to reason through. Keep candidate layouts, algorithms, and worked traces as optional hints for after their first sketch.
 
 ______
 

@@ -52,6 +52,10 @@ ______
 
 Every lesson must follow the 6-section schema defined in [resources/template.md](./resources/template.md).
 
+Start with what the developer noticed, expected, or revised. If they have already explained it during debugging or review, carry that explanation into the lesson with its supporting observation. Otherwise, offer a brief reflection before drafting and let them skip. If they skip, summarize the evidence and attribute only observations or reasoning they actually shared.
+
+Include one small transfer case where the reader can apply the invariant to a different input or failure point. Give the reader an opportunity to predict the result before presenting the explanation.
+
 ______
 
 ## 🔍 Literature RAG Workflow
@@ -75,7 +79,7 @@ Before finalizing a lesson, verify that it meets these standards:
 - [ ] **Defines the Invariants**: Clearly identifies what invariants broke and what invariants restored correctness.
 - [ ] **Diagnostic Fidelity**: Quotes real sanitizer errors or test failures that guided the investigation.
 - [ ] **Explains the "Why"**: Compares architectural alternatives and explains the performance/safety trade-offs.
-- [ ] **Hardware Intuition**: Documents the underlying physical machine mechanics (cache lines, CPU word alignment, branch predictor, or virtual memory paging).
+- [ ] **Relevant machine model**: Explains the state transition or machine behavior that mattered. Label the target for measured layouts, and distinguish observed effects from assumptions.
 - [ ] **Literature grounding**: Section 6 contains verified links to `resources/` with exact chapters and page ranges where the edition has stable pagination.
 - [ ] **New External References**: If introducing a new textbook or paper not currently in `resources/references.bib`, fetch it via [`libgen-resource`](../libgen-resource/SKILL.md) (`just libgen-download "<Title>"`), verify `resources/references.bib`, and index it via `just rag-index`.
 - [ ] **Formatting**: Markdown is clean and formatted compliant with prek checks (`just check`).
