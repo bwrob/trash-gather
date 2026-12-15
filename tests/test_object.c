@@ -298,7 +298,7 @@ munit_case(
         object_t *f = float_new(1.0f);
         object_t *s = string_new("hi");
         object_t *v = tuple_new_3(i, i, i);
-        object_t *a = list_new(1);
+        object_t *a = list_new();
 
         assert_null(object_add(NULL, i));
         assert_null(object_add(i, NULL));
@@ -361,7 +361,7 @@ munit_case(
     {
         vm_new();
         object_t *s = string_new("");
-        object_t *l = list_new(0);
+        object_t *l = list_new();
         object_t *t = tuple_new_0();
 
         assert_int64(object_len(s), ==, 0);
@@ -409,20 +409,25 @@ munit_case(
         vm_new();
 
         // 1. Self-referencing cycle: list pointing to itself
-        object_t *self_list = list_new(1);
-        list_set(self_list, 0, self_list);
+        object_t *self_list = list_new();
+        assert_true(list_append(self_list, self_list));
         assert_int64(object_len(self_list), ==, 1);
 
         // 2. Mutual cycle: list A <-> list B
-        object_t *list_a = list_new(2);
-        object_t *list_b = list_new(3);
-        list_set(list_a, 0, list_b);
-        list_set(list_b, 0, list_a);
+        object_t *list_a = list_new();
+        object_t *list_b = list_new();
+        object_t *filler = integer_new(0);
+        assert_true(list_append(list_a, list_b));
+        assert_true(list_append(list_a, filler));
+        assert_true(list_append(list_b, list_a));
+        assert_true(list_append(list_b, filler));
+        assert_true(list_append(list_b, filler));
 
         assert_int64(object_len(list_a), ==, 2);
         assert_int64(object_len(list_b), ==, 3);
 
         // Discard local roots so cycles are unreferenced from outside
+        object_refcount_dec(filler);
         object_refcount_dec(self_list);
         object_refcount_dec(list_a);
         object_refcount_dec(list_b);
@@ -450,8 +455,8 @@ munit_case(
 
         // 1. Deeply nested hierarchy: Tuple -> Tuple -> List -> String
         object_t *s = string_new("deep");
-        object_t *l = list_new(1);
-        list_set(l, 0, s);
+        object_t *l = list_new();
+        assert_true(list_append(l, s));
         object_t *inner_tuple = tuple_new_1(l);
         object_t *outer_tuple = tuple_new_2(inner_tuple, s);
 
@@ -462,7 +467,11 @@ munit_case(
 
         // 2. Large list sequence
         const size_t large_size = 2000;
-        object_t *large_list = list_new(large_size);
+        object_t *large_list = list_new();
+        for (size_t idx = 0; idx < large_size; idx++)
+        {
+            assert_true(list_append(large_list, s));
+        }
         assert_int64(object_len(large_list), ==, (int64_t)large_size);
 
         // 3. Large tuple sequence
@@ -493,7 +502,7 @@ munit_case(
         object_t *i = integer_new(10);
         object_t *f = float_new(2.5f);
         object_t *s = string_new("mortal");
-        object_t *l = list_new(1);
+        object_t *l = list_new();
         object_t *none = none_get();
         object_t *empty_t = tuple_new_0();
 
@@ -536,11 +545,7 @@ munit_case(
         assert_true(boot_fail_alloc_triggered());
 
         boot_set_fail_alloc_after(0);
-        assert_null(list_new(5));
-        assert_true(boot_fail_alloc_triggered());
-
-        boot_set_fail_alloc_after(1);
-        assert_null(list_new(5));
+        assert_null(list_new());
         assert_true(boot_fail_alloc_triggered());
 
         object_t *x = integer_new(1);
@@ -600,7 +605,7 @@ munit_case(
         assert_null(integer_new(100));
         assert_null(float_new(2.0f));
         assert_null(string_new("oom"));
-        assert_null(list_new(10));
+        assert_null(list_new());
         assert_null(tuple_new_1(x));
         assert_size(boot_fail_alloc_injected_count(), >=, 5);
         boot_reset_fail_alloc();
@@ -686,10 +691,10 @@ munit_case(
         object_t *f_obj = float_new(3.14f);
         object_t *s_obj = string_new("leaf");
         object_t *n_obj = none_get();
-        object_t *empty_list = list_new(0);
+        object_t *empty_list = list_new();
         object_t *empty_tuple = tuple_new_0();
-        object_t *non_empty_list = list_new(2);
-        list_set(non_empty_list, 0, i_obj);
+        object_t *non_empty_list = list_new();
+        assert_true(list_append(non_empty_list, i_obj));
 
         object_t invalid_obj = {.kind = INVALID};
 
@@ -737,21 +742,21 @@ munit_case(
         assert_ptr_equal(tup_rec.visited[1], b);
         assert_ptr_equal(tup_rec.visited[2], c);
 
-        // Sparse list traversal visits both populated and NULL slots in order
-        object_t *sparse = list_new(4);
-        list_set(sparse, 0, a);
-        list_set(sparse, 2, c);
+        // List traversal visits all elements in order
+        object_t *lst = list_new();
+        assert_true(list_append(lst, a));
+        assert_true(list_append(lst, b));
+        assert_true(list_append(lst, c));
         visit_record_t list_rec = {.count = 0};
-        object_visit_children(sparse, record_child_visitor, &list_rec);
-        assert_size(list_rec.count, ==, 4, "sparse list must visit all 4 slots");
+        object_visit_children(lst, record_child_visitor, &list_rec);
+        assert_size(list_rec.count, ==, 3, "list must visit all 3 elements");
         assert_ptr_equal(list_rec.visited[0], a);
-        assert_null(list_rec.visited[1]);
+        assert_ptr_equal(list_rec.visited[1], b);
         assert_ptr_equal(list_rec.visited[2], c);
-        assert_null(list_rec.visited[3]);
 
         // Self-referential list visits direct child once without recursing
-        object_t *cyclic = list_new(1);
-        list_set(cyclic, 0, cyclic);
+        object_t *cyclic = list_new();
+        assert_true(list_append(cyclic, cyclic));
         visit_record_t cyc_rec = {.count = 0};
         object_visit_children(cyclic, record_child_visitor, &cyc_rec);
         assert_size(cyc_rec.count, ==, 1, "cyclic list must visit self once");
@@ -759,7 +764,7 @@ munit_case(
 
         // NULL ctx is permitted when visitor does not dereference ctx
         object_visit_children(tup, noop_visitor, NULL);
-        object_visit_children(sparse, noop_visitor, NULL);
+        object_visit_children(lst, noop_visitor, NULL);
 
         vm_free();
         assert(boot_all_freed());
@@ -780,9 +785,10 @@ munit_case(
         object_t *leaf1 = integer_new(10);
         object_t *leaf2 = string_new("edge");
         object_t *inner = tuple_new_2(leaf1, leaf2);
-        object_t *root = list_new(3);
-        list_set(root, 0, inner);
-        list_set(root, 2, leaf1); // slot 1 remains NULL
+        object_t *root = list_new();
+        assert_true(list_append(root, inner));
+        assert_true(list_append(root, leaf2));
+        assert_true(list_append(root, leaf1));
 
         size_t root_count = 0;
         size_t inner_count = 0;
@@ -801,7 +807,7 @@ munit_case(
         assert_size(root_count, ==, 3);
         assert_size(root_rec.count, ==, 3);
         assert_ptr_equal(root_rec.visited[0], inner);
-        assert_null(root_rec.visited[1]);
+        assert_ptr_equal(root_rec.visited[1], leaf2);
         assert_ptr_equal(root_rec.visited[2], leaf1);
 
         // Inner contexts remained independent of root contexts

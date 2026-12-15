@@ -14,12 +14,17 @@ typedef struct
 } list_t;
 
 object_t *list_new(
-    size_t size
+    void
 );
 
 bool list_set(
     object_t *list,
     size_t index,
+    object_t *value
+);
+
+bool list_append(
+    object_t *list,
     object_t *value
 );
 

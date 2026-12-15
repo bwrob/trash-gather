@@ -105,11 +105,11 @@ munit_case(
     test_none_in_list_mutation,
     {
         vm_new();
-        object_t *lst = list_new(3);
+        object_t *lst = list_new();
         object_t *none = none_get();
 
-        assert_true(list_set(lst, 0, none));
-        assert_true(list_set(lst, 1, none));
+        assert_true(list_append(lst, none));
+        assert_true(list_append(lst, none));
         assert_ptr_equal(list_get(lst, 0), none);
         assert_ptr_equal(list_get(lst, 1), none);
         assert_null(list_get(lst, 2));
@@ -181,10 +181,10 @@ munit_case(
     {
         vm_new();
         object_t *none = none_get();
-        object_t *lst = list_new(2);
+        object_t *lst = list_new();
 
-        list_set(lst, 0, none);
-        list_set(lst, 1, none);
+        assert_true(list_append(lst, none));
+        assert_true(list_append(lst, none));
 
         assert_size(none->refcount, ==, OBJECT_IMMORTAL_REFCOUNT);
 
@@ -211,15 +211,15 @@ munit_case(
         object_t *none = none_get();
         object_t *t0 = tuple_new_0();
 
-        object_t *l_inner = list_new(2);
-        list_set(l_inner, 0, none);
-        list_set(l_inner, 1, t0);
+        object_t *l_inner = list_new();
+        assert_true(list_append(l_inner, none));
+        assert_true(list_append(l_inner, t0));
 
         object_t *t_mid = tuple_new_1(l_inner);
         object_refcount_dec(l_inner);
 
-        object_t *l_outer = list_new(1);
-        list_set(l_outer, 0, t_mid);
+        object_t *l_outer = list_new();
+        assert_true(list_append(l_outer, t_mid));
         object_refcount_dec(t_mid);
 
         // Reclaim entire hierarchy by dropping outer list

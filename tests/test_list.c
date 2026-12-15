@@ -1,7 +1,7 @@
 /**
  * @file test_list.c
- * @brief Unit tests for list object creation, bounds checking, element indexing,
- * dynamic concatenation, allocation failures, and reference counting lifecycles.
+ * @brief Unit tests for dynamic list creation, appending, bounds checking,
+ * element indexing, concatenation, allocation failures, and reference counting.
  */
 
 #include "bootlib.h"
@@ -11,6 +11,7 @@
 #include "vm_objects/object.h"
 #include "vm_objects/tuple.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -35,41 +36,23 @@ static void vm_cleanup_after_refcount(
 }
 
 /**
- * @brief Test allocating non-empty list objects.
+ * @brief Test allocating an empty dynamic list with zero size, zero capacity,
+ * and no backing buffer allocation.
  */
 munit_case(
     RUN,
-    test_list_object,
+    test_list_new_empty,
     {
         vm_new();
-        object_t *arr = list_new(5);
+        object_t *arr = list_new();
 
-        assert_int(arr->kind, ==, LIST, "must be LIST type");
-        assert_size(arr->data.v_list.size, ==, 5, "size must be 5");
-        assert_ptr_not_null(
-            arr->data.v_list.elements, "elements list must be allocated"
-        );
-        assert_ptr_null(
-            arr->data.v_list.elements[0], "elements must be initialized to NULL"
-        );
-
-        vm_free();
-        assert(boot_all_freed());
-    }
-);
-
-/**
- * @brief Test allocating zero-sized empty list objects.
- */
-munit_case(
-    RUN,
-    test_list_empty,
-    {
-        vm_new();
-        object_t *arr = list_new(0);
-
+        assert_not_null(arr);
         assert_int(arr->kind, ==, LIST, "must be LIST type");
         assert_size(arr->data.v_list.size, ==, 0, "size must be 0");
+        assert_size(arr->data.v_list.capacity, ==, 0, "capacity must be 0");
+        assert_ptr_null(
+            arr->data.v_list.elements, "empty list must not allocate buffer"
+        );
 
         vm_free();
         assert(boot_all_freed());
@@ -77,61 +60,207 @@ munit_case(
 );
 
 /**
- * @brief Test list object creation with specified element capacity.
+ * @brief Test appending elements from an empty list across multiple resizes up
+ * to 1,000 elements, verifying exact order, length, and refcount parity.
  */
 munit_case(
     RUN,
-    test_create_empty_list,
+    test_list_append_growth_and_order,
     {
         vm_new();
-        object_t *obj = list_new(2);
+        object_t *list = list_new();
+        assert_not_null(list);
 
-        assert_int(obj->kind, ==, LIST, "Must set type to LIST");
-        assert_int(obj->data.v_list.size, ==, 2, "Must set size to 2");
+        const size_t count = 1000;
+        for (size_t i = 0; i < count; i++)
+        {
+            object_t *val = integer_new((int)i);
+            assert_not_null(val);
+            assert_true(list_append(list, val));
+            assert_size(val->refcount, ==, 2, "list must acquire its own ref");
+            object_refcount_dec(val);
+            assert_size(val->refcount, ==, 1, "list must remain sole owner");
+            assert_size(list->data.v_list.size, ==, i + 1);
+            assert_size(list->data.v_list.capacity, >=, list->data.v_list.size);
+        }
 
-        vm_free();
+        assert_int64(object_len(list), ==, (int64_t)count);
+        for (size_t i = 0; i < count; i++)
+        {
+            object_t *elem = list_get(list, i);
+            assert_not_null(elem);
+            assert_int(elem->kind, ==, INTEGER);
+            assert_int(elem->data.v_int, ==, (int)i);
+        }
+
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
         assert(boot_all_freed());
     }
 );
 
 /**
- * @brief Test zero-initialization of allocated list slots.
+ * @brief Adversarial test: list_append rejects NULL list, NULL value, and
+ * non-list targets without mutating state or refcounts.
  */
 munit_case(
-    SUBMIT,
-    test_used_calloc,
+    RUN,
+    test_list_append_rejects_invalid_inputs,
     {
         vm_new();
-        object_t *obj = list_new(2);
+        object_t *list = list_new();
+        object_t *value = integer_new(42);
+        object_t *not_list = integer_new(7);
 
-        assert_ptr_null(obj->data.v_list.elements[0], "Should use calloc");
-        assert_ptr_null(obj->data.v_list.elements[1], "Should use calloc");
+        assert_false(list_append(NULL, value));
+        assert_false(list_append(list, NULL));
+        assert_false(list_append(not_list, value));
 
-        vm_free();
+        assert_size(list->data.v_list.size, ==, 0);
+        assert_size(list->data.v_list.capacity, ==, 0);
+        assert_ptr_null(list->data.v_list.elements);
+        assert_size(value->refcount, ==, 1, "failed append must not alter refcount");
+
+        object_refcount_dec(not_list);
+        object_refcount_dec(value);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
         assert(boot_all_freed());
     }
 );
 
 /**
- * @brief Test setting elements within valid list index bounds.
+ * @brief Adversarial test: list_append allocation failure on initial grow and
+ * subsequent resize leaves size, capacity, existing elements, and refcounts
+ * intact, and the list remains usable once memory recovers.
+ */
+munit_case(
+    RUN,
+    test_list_append_alloc_failure,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *extra = integer_new(999);
+
+        // 1. Fail initial allocation from empty list
+        boot_set_fail_alloc_after(0);
+        assert_false(list_append(list, extra));
+        assert_true(boot_fail_alloc_triggered());
+        boot_set_fail_alloc_after(-1);
+
+        assert_size(list->data.v_list.size, ==, 0);
+        assert_size(list->data.v_list.capacity, ==, 0);
+        assert_ptr_null(list->data.v_list.elements);
+        assert_size(extra->refcount, ==, 1);
+
+        // 2. Populate until list is completely full (size == capacity)
+        assert_true(list_append(list, extra));
+        size_t full_cap = list->data.v_list.capacity;
+        assert_size(full_cap, >=, 1);
+        for (size_t i = 1; i < full_cap; i++)
+        {
+            object_t *item = integer_new((int)i);
+            assert_true(list_append(list, item));
+            object_refcount_dec(item);
+        }
+        assert_size(list->data.v_list.size, ==, full_cap);
+
+        object_t **saved_elements = list->data.v_list.elements;
+        object_t *overflow_item = integer_new(777);
+
+        // 3. Fail reallocation when growing a full list
+        boot_set_fail_alloc_after(0);
+        assert_false(list_append(list, overflow_item));
+        assert_true(boot_fail_alloc_triggered());
+        boot_set_fail_alloc_after(-1);
+
+        assert_size(list->data.v_list.size, ==, full_cap);
+        assert_size(list->data.v_list.capacity, ==, full_cap);
+        assert_ptr_equal(list->data.v_list.elements, saved_elements);
+        assert_size(overflow_item->refcount, ==, 1);
+        assert_ptr_equal(list_get(list, 0), extra);
+        for (size_t i = 1; i < full_cap; i++)
+        {
+            assert_int(list_get(list, i)->data.v_int, ==, (int)i);
+        }
+
+        // 4. List remains usable after recovery
+        assert_true(list_append(list, overflow_item));
+        assert_size(list->data.v_list.size, ==, full_cap + 1);
+        assert_ptr_equal(list_get(list, full_cap), overflow_item);
+
+        object_refcount_dec(overflow_item);
+        object_refcount_dec(extra);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: list_append rejects capacity growth near SIZE_MAX
+ * without attempting a huge allocation or mutating state.
+ */
+munit_case(
+    RUN,
+    test_list_append_capacity_overflow,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *val = integer_new(1);
+
+        // Simulate a full list near SIZE_MAX without allocating huge storage
+        size_t huge = (SIZE_MAX / 2) + 1;
+        list->data.v_list.size = huge;
+        list->data.v_list.capacity = huge;
+
+        size_t allocs_before = boot_total_alloc_count();
+        assert_false(list_append(list, val));
+        assert_size(
+            boot_total_alloc_count(), ==, allocs_before,
+            "overflow check must prevent allocation attempt"
+        );
+        assert_size(list->data.v_list.size, ==, huge);
+        assert_size(list->data.v_list.capacity, ==, huge);
+        assert_size(val->refcount, ==, 1);
+
+        // Restore synthetic fields before teardown
+        list->data.v_list.size = 0;
+        list->data.v_list.capacity = 0;
+
+        object_refcount_dec(val);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Test overwriting elements within valid list index bounds.
  */
 munit_case(
     RUN,
     test_list_set,
     {
         vm_new();
-        object_t *obj = list_new(2);
+        object_t *obj = list_new();
         object_t *first = string_new("First");
         object_t *second = integer_new(3);
+        object_t *replacement = string_new("Updated");
 
-        assert(list_set(obj, 0, first));
-        assert(list_set(obj, 1, second));
+        assert_false(list_set(obj, 0, first));
+        assert_true(list_append(obj, first));
+        assert_true(list_append(obj, second));
+
+        assert_true(list_set(obj, 0, replacement));
 
         assert_ptr(
-            obj->data.v_list.elements[0], ==, first, "Should set the first element"
+            obj->data.v_list.elements[0], ==, replacement,
+            "Should overwrite the first element"
         );
         assert_ptr(
-            obj->data.v_list.elements[1], ==, second, "Should set the second element"
+            obj->data.v_list.elements[1], ==, second,
+            "Should preserve the second element"
         );
 
         vm_free();
@@ -140,21 +269,24 @@ munit_case(
 );
 
 /**
- * @brief Test list set rejection for out-of-bounds indices.
+ * @brief Test list_set rejection for out-of-bounds indices.
  */
 munit_case(
     RUN,
     test_list_set_outside_bounds,
     {
         vm_new();
-        object_t *obj = list_new(2);
-        object_t *outside = string_new("First");
+        object_t *obj = list_new();
+        object_t *first = string_new("First");
+        object_t *second = string_new("Second");
 
-        assert(list_set(obj, 1, outside));
-        assert_false(list_set(obj, 2, outside));
-        assert_false(list_set(obj, 100, outside));
+        assert_true(list_append(obj, first));
+        assert_true(list_append(obj, second));
+
+        assert_false(list_set(obj, 2, first));
+        assert_false(list_set(obj, 100, first));
         assert_ptr(
-            obj->data.v_list.elements[1], ==, outside,
+            obj->data.v_list.elements[1], ==, second,
             "Should preserve existing elements"
         );
 
@@ -164,16 +296,17 @@ munit_case(
 );
 
 /**
- * @brief Test list set error handling for NULL pointers or non-list inputs.
+ * @brief Test list_set error handling for NULL pointers or non-list inputs.
  */
 munit_case(
     SUBMIT,
     test_list_set_rejects_invalid_inputs,
     {
         vm_new();
-        object_t *list = list_new(1);
+        object_t *list = list_new();
         object_t *value = integer_new(3);
         object_t *not_list = integer_new(5);
+        assert_true(list_append(list, value));
 
         assert_false(list_set(NULL, 0, value));
         assert_false(list_set(list, 0, NULL));
@@ -192,12 +325,12 @@ munit_case(
     test_list_get,
     {
         vm_new();
-        object_t *obj = list_new(2);
+        object_t *obj = list_new();
         object_t *first = string_new("First");
         object_t *second = integer_new(3);
 
-        assert(list_set(obj, 0, first));
-        assert(list_set(obj, 1, second));
+        assert_true(list_append(obj, first));
+        assert_true(list_append(obj, second));
 
         object_t *retrieved_first = list_get(obj, 0);
         assert_not_null(retrieved_first, "Should find the first object");
@@ -215,33 +348,18 @@ munit_case(
 );
 
 /**
- * @brief Test retrieving elements from uninitialized empty list slots.
- */
-munit_case(
-    RUN,
-    test_list_get_empty_slot,
-    {
-        vm_new();
-        object_t *obj = list_new(2);
-
-        assert_null(list_get(obj, 1), "Empty list slots should be NULL");
-
-        vm_free();
-        assert(boot_all_freed());
-    }
-);
-
-/**
- * @brief Test list get rejection for out-of-bounds indices.
+ * @brief Test list_get rejection for empty list and out-of-bounds indices.
  */
 munit_case(
     SUBMIT,
     test_list_get_outside_bounds,
     {
         vm_new();
-        object_t *obj = list_new(1);
+        object_t *obj = list_new();
+        assert_null(list_get(obj, 0), "Empty list has no valid indices");
+
         object_t *first = string_new("First");
-        assert(list_set(obj, 0, first));
+        assert_true(list_append(obj, first));
 
         assert_null(list_get(obj, 1), "Should not access outside the list");
 
@@ -251,7 +369,7 @@ munit_case(
 );
 
 /**
- * @brief Test list get rejection for NULL or non-list inputs.
+ * @brief Test list_get rejection for NULL or non-list inputs.
  */
 munit_case(
     SUBMIT,
@@ -276,15 +394,15 @@ munit_case(
     test_list_add,
     {
         vm_new();
-        object_t *arr1 = list_new(2);
+        object_t *arr1 = list_new();
         object_t *elem1 = integer_new(10);
         object_t *elem2 = integer_new(20);
-        list_set(arr1, 0, elem1);
-        list_set(arr1, 1, elem2);
+        assert_true(list_append(arr1, elem1));
+        assert_true(list_append(arr1, elem2));
 
-        object_t *arr2 = list_new(1);
+        object_t *arr2 = list_new();
         object_t *elem3 = integer_new(30);
-        list_set(arr2, 0, elem3);
+        assert_true(list_append(arr2, elem3));
 
         object_t *res = object_add(arr1, arr2);
 
@@ -301,6 +419,30 @@ munit_case(
 );
 
 /**
+ * @brief Adversarial test: concatenating two empty lists produces an empty list.
+ */
+munit_case(
+    RUN,
+    test_list_add_empty_lists,
+    {
+        vm_new();
+        object_t *arr1 = list_new();
+        object_t *arr2 = list_new();
+
+        object_t *res = object_add(arr1, arr2);
+        assert_not_null(res);
+        assert_int(res->kind, ==, LIST);
+        assert_size(res->data.v_list.size, ==, 0);
+
+        object_refcount_dec(res);
+        object_refcount_dec(arr1);
+        object_refcount_dec(arr2);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
  * @brief Adversarial test: list concatenation under heap allocation failures.
  */
 munit_case(
@@ -310,8 +452,11 @@ munit_case(
         for (int i = 0; i < 4; i++)
         {
             vm_new();
-            object_t *arr1 = list_new(2);
-            object_t *arr2 = list_new(2);
+            object_t *arr1 = list_new();
+            object_t *arr2 = list_new();
+            object_t *elem = integer_new(1);
+            assert_true(list_append(arr1, elem));
+            assert_true(list_append(arr2, elem));
 
             boot_set_fail_alloc_after(i);
             object_t *res = object_add(arr1, arr2);
@@ -328,79 +473,26 @@ munit_case(
 );
 
 /**
- * @brief Adversarial test: list concatenation preserving sparse NULL slots.
- */
-munit_case(
-    RUN,
-    test_list_add_sparse_nulls,
-    {
-        vm_new();
-        object_t *arr1 = list_new(2);
-        object_t *elem1 = integer_new(10);
-        list_set(arr1, 0, elem1);
-
-        object_t *arr2 = list_new(2);
-        object_t *elem2 = integer_new(20);
-        list_set(arr2, 1, elem2);
-
-        object_t *res = object_add(arr1, arr2);
-        assert_not_null(res);
-        assert_int(res->kind, ==, LIST);
-        assert_size(res->data.v_list.size, ==, 4);
-
-        assert_ptr_equal(list_get(res, 0), elem1);
-        assert_null(list_get(res, 1));
-        assert_null(list_get(res, 2));
-        assert_ptr_equal(list_get(res, 3), elem2);
-
-        vm_free();
-        assert(boot_all_freed());
-    }
-);
-
-/**
- * @brief Test object_len resolution on lists with populated and sparse elements.
+ * @brief Test object_len resolution on dynamic lists as they grow.
  */
 munit_case(
     RUN,
     test_object_len_lists,
     {
         vm_new();
-        object_t *l1 = list_new(1);
-        object_t *l5 = list_new(5);
+        object_t *l = list_new();
         object_t *elem = integer_new(100);
 
-        assert_int64(object_len(l1), ==, 1);
-        assert_int64(object_len(l5), ==, 5);
-
-        list_set(l5, 0, elem);
-        list_set(l5, 4, elem);
-        assert_int64(object_len(l5), ==, 5);
+        assert_int64(object_len(l), ==, 0);
+        assert_true(list_append(l, elem));
+        assert_int64(object_len(l), ==, 1);
+        for (size_t i = 0; i < 4; i++)
+        {
+            assert_true(list_append(l, elem));
+        }
+        assert_int64(object_len(l), ==, 5);
 
         vm_free();
-        assert(boot_all_freed());
-    }
-);
-
-/**
- * @brief Test that assigning to a list increments the new element refcount.
- */
-munit_case(
-    RUN,
-    test_list_set_refcount,
-    {
-        vm_new();
-        object_t *foo = integer_new(1);
-        object_t *list = list_new(1);
-
-        list_set(list, 0, foo);
-        assert_int(foo->refcount, ==, 2, "foo is now referenced by list");
-        assert(!boot_is_freed(foo));
-
-        object_refcount_dec(foo);
-        object_refcount_dec(list);
-
-        vm_cleanup_after_refcount();
         assert(boot_all_freed());
     }
 );
@@ -417,9 +509,9 @@ munit_case(
         object_t *bar = integer_new(2);
         object_t *baz = integer_new(3);
 
-        object_t *list = list_new(2);
-        list_set(list, 0, foo);
-        list_set(list, 1, bar);
+        object_t *list = list_new();
+        assert_true(list_append(list, foo));
+        assert_true(list_append(list, bar));
         assert_int(foo->refcount, ==, 2, "foo is now referenced by list");
         assert_int(bar->refcount, ==, 2, "bar is now referenced by list");
         assert_int(baz->refcount, ==, 1, "baz is not yet referenced by list");
@@ -429,7 +521,7 @@ munit_case(
         assert(!boot_is_freed(foo));
 
         // Overwrite index 0 (foo) with baz. foo refcount hits 0 and is freed.
-        list_set(list, 0, baz);
+        assert_true(list_set(list, 0, baz));
         assert(boot_is_freed(foo));
 
         object_refcount_dec(bar);
@@ -454,12 +546,12 @@ munit_case(
         object_t *elem2 = string_new("hello");
         object_t *elem3 = float_new(3.14f);
 
-        object_t *list_a = list_new(2);
-        list_set(list_a, 0, elem1);
-        list_set(list_a, 1, elem2);
+        object_t *list_a = list_new();
+        assert_true(list_append(list_a, elem1));
+        assert_true(list_append(list_a, elem2));
 
-        object_t *list_b = list_new(1);
-        list_set(list_b, 0, elem3);
+        object_t *list_b = list_new();
+        assert_true(list_append(list_b, elem3));
 
         object_t *res = object_add(list_a, list_b);
         assert_not_null(res);
@@ -507,13 +599,13 @@ munit_case(
         object_t *elem1 = integer_new(10);
         object_t *elem2 = integer_new(20);
 
-        object_t *list_a = list_new(2);
-        list_set(list_a, 0, none);
-        list_set(list_a, 1, elem1);
+        object_t *list_a = list_new();
+        assert_true(list_append(list_a, none));
+        assert_true(list_append(list_a, elem1));
 
-        object_t *list_b = list_new(2);
-        list_set(list_b, 0, t0);
-        list_set(list_b, 1, elem2);
+        object_t *list_b = list_new();
+        assert_true(list_append(list_b, t0));
+        assert_true(list_append(list_b, elem2));
 
         object_t *res = object_add(list_a, list_b);
         assert_not_null(res);
@@ -561,7 +653,7 @@ munit_case(
     test_list_add_rejects_invalid_inputs,
     {
         vm_new();
-        object_t *list = list_new(1);
+        object_t *list = list_new();
         object_t *num = integer_new(7);
 
         assert_null(list_add(NULL, list));
@@ -584,10 +676,10 @@ munit_case(
     test_list_set_self_assignment_refcount,
     {
         vm_new();
-        object_t *list = list_new(1);
+        object_t *list = list_new();
         object_t *elem = integer_new(42);
 
-        assert_true(list_set(list, 0, elem));
+        assert_true(list_append(list, elem));
         // Drop local ref so list[0] is the sole owner (refcount == 1)
         object_refcount_dec(elem);
         assert_size(
@@ -607,23 +699,22 @@ munit_case(
 );
 
 MunitTest list_tests[] = {
-    munit_test("/list_object", test_list_object),
-    munit_test("/list_empty", test_list_empty),
-    munit_test("/create_empty_list", test_create_empty_list),
-    munit_test("/used_calloc", test_used_calloc),
+    munit_test("/list_new_empty", test_list_new_empty),
+    munit_test("/list_append_growth_and_order", test_list_append_growth_and_order),
+    munit_test("/list_append_invalid", test_list_append_rejects_invalid_inputs),
+    munit_test("/list_append_alloc_failure", test_list_append_alloc_failure),
+    munit_test("/list_append_capacity_overflow", test_list_append_capacity_overflow),
     munit_test("/list_set", test_list_set),
     munit_test("/list_set_outside", test_list_set_outside_bounds),
     munit_test("/list_set_invalid", test_list_set_rejects_invalid_inputs),
     munit_test("/list_get", test_list_get),
-    munit_test("/list_get_empty", test_list_get_empty_slot),
     munit_test("/list_get_outside", test_list_get_outside_bounds),
     munit_test("/list_get_invalid", test_list_get_rejects_invalid_inputs),
     munit_test("/list_add", test_list_add),
+    munit_test("/list_add_empty_lists", test_list_add_empty_lists),
     munit_test("/list_add_invalid", test_list_add_rejects_invalid_inputs),
     munit_test("/list_add_alloc_failure", test_list_add_alloc_failure),
-    munit_test("/list_add_sparse_nulls", test_list_add_sparse_nulls),
     munit_test("/len_lists", test_object_len_lists),
-    munit_test("/list_set_refcount", test_list_set_refcount),
     munit_test("/list_set_self_assignment", test_list_set_self_assignment_refcount),
     munit_test("/list_free", test_list_free),
     munit_test("/list_add_refcount_lifecycle", test_list_add_refcount_lifecycle),

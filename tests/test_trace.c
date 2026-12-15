@@ -102,11 +102,11 @@ munit_case(
         vm_new();
         frame_t *frame = vm_new_frame();
 
-        object_t *devs = list_new(2);
+        object_t *devs = list_new();
         object_t *lane = string_new("Lane");
         object_t *teej = string_new("Teej");
-        list_set(devs, 0, lane);
-        list_set(devs, 1, teej);
+        assert_true(list_append(devs, lane));
+        assert_true(list_append(devs, teej));
 
         // nothing is marked
         assert_false(devs->is_marked);
@@ -142,25 +142,25 @@ munit_case(
         vm_new();
         frame_t *frame = vm_new_frame();
 
-        object_t *bootdevs = list_new(2);
+        object_t *bootdevs = list_new();
         object_t *lane = string_new("Lane");
         object_t *hunter = string_new("Hunter");
-        list_set(bootdevs, 0, lane);
-        list_set(bootdevs, 1, hunter);
+        assert_true(list_append(bootdevs, lane));
+        assert_true(list_append(bootdevs, hunter));
 
-        object_t *terminaldevs = list_new(4);
+        object_t *terminaldevs = list_new();
         object_t *prime = string_new("Prime");
         object_t *teej = string_new("Teej");
         object_t *dax = string_new("Dax");
         object_t *adam = string_new("Adam");
-        list_set(terminaldevs, 0, prime);
-        list_set(terminaldevs, 1, teej);
-        list_set(terminaldevs, 2, dax);
-        list_set(terminaldevs, 3, adam);
+        assert_true(list_append(terminaldevs, prime));
+        assert_true(list_append(terminaldevs, teej));
+        assert_true(list_append(terminaldevs, dax));
+        assert_true(list_append(terminaldevs, adam));
 
-        object_t *alldevs = list_new(2);
-        list_set(alldevs, 0, bootdevs);
-        list_set(alldevs, 1, terminaldevs);
+        object_t *alldevs = list_new();
+        assert_true(list_append(alldevs, bootdevs));
+        assert_true(list_append(alldevs, terminaldevs));
 
         frame_reference_object(frame, alldevs);
         gc_mark();
@@ -193,12 +193,12 @@ munit_case(
         frame_t *frame = vm_new_frame();
 
         object_t *shared = integer_new(7);
-        object_t *branch_a = list_new(2);
-        object_t *branch_b = list_new(2);
-        list_set(branch_a, 0, shared);
-        list_set(branch_a, 1, branch_b);
-        list_set(branch_b, 0, shared);
-        list_set(branch_b, 1, branch_a);
+        object_t *branch_a = list_new();
+        object_t *branch_b = list_new();
+        assert_true(list_append(branch_a, shared));
+        assert_true(list_append(branch_a, branch_b));
+        assert_true(list_append(branch_b, shared));
+        assert_true(list_append(branch_b, branch_a));
 
         frame_reference_object(frame, branch_a);
         gc_mark();
@@ -222,9 +222,9 @@ munit_case(
     test_trace_unreachable_cycle,
     {
         vm_new();
-        object_t *unreachable = list_new(1);
+        object_t *unreachable = list_new();
 
-        list_set(unreachable, 0, unreachable);
+        assert_true(list_append(unreachable, unreachable));
 
         gc_mark();
         gc_trace();
@@ -282,9 +282,16 @@ munit_case(
         vm_new();
         frame_t *frame = vm_new_frame();
 
-        object_t *sparse = list_new(3);
+        object_t *sparse = list_new();
         object_t *val = integer_new(42);
-        list_set(sparse, 1, val); // slots 0 and 2 remain NULL
+        assert_true(list_append(sparse, val));
+        assert_true(list_append(sparse, val));
+        assert_true(list_append(sparse, val));
+        // Simulate corrupted/NULL internal slots directly to verify gc_trace NULL guard
+        object_refcount_dec(val);
+        object_refcount_dec(val);
+        sparse->data.v_list.elements[0] = NULL;
+        sparse->data.v_list.elements[2] = NULL;
 
         frame_reference_object(frame, sparse);
         gc_mark();
@@ -310,20 +317,20 @@ munit_case(
         frame_t *frame = vm_new_frame();
 
         const size_t wide_count = 20;
-        object_t *wide = list_new(wide_count);
+        object_t *wide = list_new();
         object_t *leaves[20];
         for (size_t i = 0; i < wide_count; i++)
         {
             leaves[i] = integer_new((int)i);
-            list_set(wide, i, leaves[i]);
+            assert_true(list_append(wide, leaves[i]));
         }
 
         // Deep chain of 20 nested lists anchored at the last leaf
         object_t *chain = leaves[0];
         for (size_t i = 0; i < 20; i++)
         {
-            object_t *node = list_new(1);
-            list_set(node, 0, chain);
+            object_t *node = list_new();
+            assert_true(list_append(node, chain));
             chain = node;
         }
 

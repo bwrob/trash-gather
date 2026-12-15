@@ -1,14 +1,36 @@
 #include "vm_objects/list.h"
 
+#include "utils/memory.h"
 #include "vm_objects/object.h"
 
 #include <stdlib.h>
 
 object_t *list_new(
-    size_t size
+    void
 )
 {
-    object_t **elements = calloc(size, sizeof(object_t *));
+    object_t *obj = object_new();
+    if (obj == NULL)
+    {
+        return NULL;
+    }
+
+    obj->kind = LIST;
+    obj->data.v_list = (list_t){.size = 0, .capacity = 0, .elements = NULL};
+
+    return obj;
+}
+
+static object_t *list_new_with_capacity(
+    size_t capacity
+)
+{
+    if (capacity == 0)
+    {
+        return list_new();
+    }
+
+    object_t **elements = calloc(capacity, sizeof(object_t *));
     if (elements == NULL)
     {
         return NULL;
@@ -22,7 +44,8 @@ object_t *list_new(
     }
 
     obj->kind = LIST;
-    obj->data.v_list = (list_t){.size = size, .elements = elements};
+    obj->data.v_list =
+        (list_t){.size = capacity, .capacity = capacity, .elements = elements};
 
     return obj;
 }
@@ -57,6 +80,47 @@ bool list_set(
     }
     list->data.v_list.elements[index] = value;
 
+    return true;
+}
+
+bool list_append(
+    object_t *list,
+    object_t *value
+)
+{
+    if (list == NULL)
+    {
+        return false;
+    }
+    if (value == NULL)
+    {
+        return false;
+    }
+    if (list->kind != LIST)
+    {
+        return false;
+    }
+
+    list_t *list_data = &list->data.v_list;
+
+    if (list_data->size == list_data->capacity)
+    {
+
+        size_t new_capacity = mem_grow_capacity(list_data->capacity);
+        void *new_elements =
+            mem_realloc_array(list_data->elements, new_capacity, sizeof(object_t *));
+        if (new_elements == NULL)
+        {
+            return false;
+        }
+
+        list_data->elements = new_elements;
+        list_data->capacity = new_capacity;
+    }
+
+    object_refcount_inc(value);
+    list_data->elements[list_data->size] = value;
+    list_data->size++;
     return true;
 }
 
@@ -98,7 +162,7 @@ object_t *list_add(
     size_t a_len = a->data.v_list.size;
     size_t b_len = b->data.v_list.size;
 
-    object_t *list = list_new(a_len + b_len);
+    object_t *list = list_new_with_capacity(a_len + b_len);
     if (list == NULL)
     {
         return NULL;

@@ -123,7 +123,7 @@ munit_case(
     test_list_freed,
     {
         vm_new();
-        list_new(3);
+        list_new();
         vm_free();
         assert(boot_all_freed());
     }
@@ -218,14 +218,14 @@ munit_case(
         vm_t *vm = vm_get_current();
         frame_t *f = vm_new_frame();
 
-        object_t *arr_a = list_new(1);
-        object_t *arr_b = list_new(1);
+        object_t *arr_a = list_new();
+        object_t *arr_b = list_new();
         frame_reference_object(f, arr_a);
         frame_reference_object(f, arr_b);
 
         // Form cycle: A -> B and B -> A
-        list_set(arr_a, 0, arr_b);
-        list_set(arr_b, 0, arr_a);
+        assert_true(list_append(arr_a, arr_b));
+        assert_true(list_append(arr_b, arr_a));
 
         // Pop and free the only frame referencing the cycle
         frame_free(vm_frame_pop());
@@ -258,9 +258,9 @@ munit_case(
         vm_t *vm = vm_get_current();
         frame_t *f = vm_new_frame();
 
-        object_t *self_arr = list_new(1);
+        object_t *self_arr = list_new();
         frame_reference_object(f, self_arr);
-        list_set(self_arr, 0, self_arr);
+        assert_true(list_append(self_arr, self_arr));
 
         frame_free(vm_frame_pop());
         assert_false(boot_is_freed(self_arr));
@@ -290,14 +290,16 @@ munit_case(
         frame_reference_object(live_frame, live_str);
 
         frame_t *dead_frame = vm_new_frame();
-        object_t *a = list_new(2);
-        object_t *b = list_new(1);
+        object_t *a = list_new();
+        object_t *b = list_new();
         frame_reference_object(dead_frame, a);
         frame_reference_object(dead_frame, b);
 
-        list_set(a, 0, b);
-        list_set(b, 0, a);
-        list_set(a, 1, live_str); // dead container holds reference to live object
+        assert_true(list_append(a, b));
+        assert_true(list_append(b, a));
+        assert_true(
+            list_append(a, live_str)
+        ); // dead container holds reference to live object
 
         // Pop and destroy the dead frame
         frame_free(vm_frame_pop());
@@ -325,14 +327,17 @@ munit_case(
     {
         vm_new();
         frame_t *f = vm_new_frame();
-        object_t *arr = list_new(5);
+        object_t *arr = list_new();
         frame_reference_object(f, arr);
 
-        // Set only slots 0 and 3; slots 1, 2, 4 remain NULL
+        // Populate list and simulate NULL internal slots to exercise GC NULL guards
         object_t *val0 = integer_new(100);
         object_t *val3 = integer_new(300);
-        list_set(arr, 0, val0);
-        list_set(arr, 3, val3);
+        assert_true(list_append(arr, val0));
+        assert_true(list_append(arr, val0));
+        assert_true(list_append(arr, val3));
+        object_refcount_dec(val0);
+        arr->data.v_list.elements[1] = NULL;
 
         frame_free(vm_frame_pop());
         gc_collect();
@@ -356,9 +361,9 @@ munit_case(
         vm_new();
         frame_t *f = vm_new_frame();
 
-        object_t *n1 = list_new(1);
-        object_t *n2 = list_new(1);
-        object_t *n3 = list_new(2);
+        object_t *n1 = list_new();
+        object_t *n2 = list_new();
+        object_t *n3 = list_new();
         object_t *tail = integer_new(999);
 
         frame_reference_object(f, n1);
@@ -367,11 +372,11 @@ munit_case(
         frame_reference_object(f, tail);
 
         // n1 -> n2 -> n3 -> n1 (triangle cycle)
-        list_set(n1, 0, n2);
-        list_set(n2, 0, n3);
-        list_set(n3, 0, n1);
+        assert_true(list_append(n1, n2));
+        assert_true(list_append(n2, n3));
+        assert_true(list_append(n3, n1));
         // n3 also references tail
-        list_set(n3, 1, tail);
+        assert_true(list_append(n3, tail));
 
         frame_free(vm_frame_pop());
         gc_collect();
@@ -397,9 +402,9 @@ munit_case(
         vm_new();
         frame_t *f = vm_new_frame();
 
-        object_t *list = list_new(1);
+        object_t *list = list_new();
         object_t *tup = tuple_new_1(list);
-        list_set(list, 0, tup);
+        assert_true(list_append(list, tup));
 
         frame_reference_object(f, list);
         frame_reference_object(f, tup);
@@ -519,12 +524,12 @@ munit_case(
         object_t *none = none_get();
 
         // Construct cyclic mesh A <-> B where A also holds None
-        object_t *list_a = list_new(2);
-        object_t *list_b = list_new(1);
+        object_t *list_a = list_new();
+        object_t *list_b = list_new();
 
-        list_set(list_a, 0, list_b);
-        list_set(list_a, 1, none);
-        list_set(list_b, 0, list_a);
+        assert_true(list_append(list_a, list_b));
+        assert_true(list_append(list_a, none));
+        assert_true(list_append(list_b, list_a));
 
         // Cycle is unrooted (not in any frame)
         gc_collect();
@@ -646,11 +651,11 @@ munit_case(
         object_t *t0 = tuple_new_0();
 
         // Node A: holds B and None
-        object_t *node_a = list_new(2);
+        object_t *node_a = list_new();
         // Node B: holds C and ()
-        object_t *node_b = list_new(2);
+        object_t *node_b = list_new();
         // Node C: holds A, None, and live_tail
-        object_t *node_c = list_new(3);
+        object_t *node_c = list_new();
 
         object_t *live_tail = integer_new(999);
 
@@ -658,15 +663,15 @@ munit_case(
         frame_t *frame = vm_new_frame();
         frame_reference_object(frame, live_tail);
 
-        list_set(node_a, 0, node_b);
-        list_set(node_a, 1, none);
+        assert_true(list_append(node_a, node_b));
+        assert_true(list_append(node_a, none));
 
-        list_set(node_b, 0, node_c);
-        list_set(node_b, 1, t0);
+        assert_true(list_append(node_b, node_c));
+        assert_true(list_append(node_b, t0));
 
-        list_set(node_c, 0, node_a);
-        list_set(node_c, 1, none);
-        list_set(node_c, 2, live_tail);
+        assert_true(list_append(node_c, node_a));
+        assert_true(list_append(node_c, none));
+        assert_true(list_append(node_c, live_tail));
 
         // Drop caller's local reference so live_tail is held only by frame and node_c
         object_refcount_dec(live_tail);
@@ -803,17 +808,17 @@ munit_case(
         frame_t *frame = vm_new_frame();
 
         // Dead self-cycle allocated BEFORE the live child
-        object_t *dead_before = list_new(2);
+        object_t *dead_before = list_new();
         object_t *live_child = string_new("shared_survivor");
         // Dead self-cycle allocated AFTER the live child
-        object_t *dead_after = list_new(2);
+        object_t *dead_after = list_new();
 
         frame_reference_object(frame, live_child);
 
-        list_set(dead_before, 0, dead_before);
-        list_set(dead_before, 1, live_child);
-        list_set(dead_after, 0, dead_after);
-        list_set(dead_after, 1, live_child);
+        assert_true(list_append(dead_before, dead_before));
+        assert_true(list_append(dead_before, live_child));
+        assert_true(list_append(dead_after, dead_after));
+        assert_true(list_append(dead_after, live_child));
 
         // Drop local references: dead cycles stay alive only via self-refs;
         // live_child has refcount == 3 (frame + dead_before + dead_after)
