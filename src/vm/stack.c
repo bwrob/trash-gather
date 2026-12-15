@@ -2,8 +2,6 @@
 
 #include "utils/memory.h"
 
-#include <stdio.h>
-
 bool stack_push(
     ptr_stack_t *stack,
     void *obj

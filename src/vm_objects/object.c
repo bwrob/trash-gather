@@ -149,7 +149,7 @@ object_t *float_new(
 }
 
 object_t *string_new(
-    char *value
+    const char *value
 )
 {
     size_t len = strlen(value);
@@ -202,7 +202,7 @@ static object_t *add_strings(
     // Static function no need for kind guards.
     size_t a_len = strlen(a->data.v_string);
     size_t b_len = strlen(b->data.v_string);
-    int len = a_len + b_len + 1;
+    size_t len = a_len + b_len + 1;
 
     char *dst = malloc(len * sizeof(char));
     if (dst == NULL)

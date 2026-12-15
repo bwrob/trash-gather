@@ -57,7 +57,7 @@ object_t *float_new(
 );
 
 object_t *string_new(
-    char *value
+    const char *value
 );
 
 // None

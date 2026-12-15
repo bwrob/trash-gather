@@ -2,7 +2,6 @@
 
 #include "vm_objects/object.h"
 
-#include <stdint.h>
 #include <stdlib.h>
 
 object_t *list_new(
@@ -51,12 +50,13 @@ bool list_set(
         return false;
     }
 
+    object_refcount_inc(value);
     if (list->data.v_list.elements[index] != NULL)
     {
         object_refcount_dec(list->data.v_list.elements[index]);
     }
     list->data.v_list.elements[index] = value;
-    object_refcount_inc(value);
+
     return true;
 }
 

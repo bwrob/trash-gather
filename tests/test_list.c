@@ -575,6 +575,37 @@ munit_case(
     }
 );
 
+/**
+ * @brief Adversarial test: overwriting a list slot with the exact same element
+ * when the list is its sole owner (refcount == 1) must not use-after-free.
+ */
+munit_case(
+    RUN,
+    test_list_set_self_assignment_refcount,
+    {
+        vm_new();
+        object_t *list = list_new(1);
+        object_t *elem = integer_new(42);
+
+        assert_true(list_set(list, 0, elem));
+        // Drop local ref so list[0] is the sole owner (refcount == 1)
+        object_refcount_dec(elem);
+        assert_size(
+            elem->refcount, ==, 1, "list must be sole owner before self-assign"
+        );
+
+        // Self-assignment must keep elem alive with refcount == 1
+        assert_true(list_set(list, 0, elem));
+        assert_false(boot_is_freed(elem));
+        assert_size(elem->refcount, ==, 1, "refcount must remain 1 after self-assign");
+        assert_int(list_get(list, 0)->data.v_int, ==, 42, "element value must survive");
+
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest list_tests[] = {
     munit_test("/list_object", test_list_object),
     munit_test("/list_empty", test_list_empty),
@@ -593,6 +624,7 @@ MunitTest list_tests[] = {
     munit_test("/list_add_sparse_nulls", test_list_add_sparse_nulls),
     munit_test("/len_lists", test_object_len_lists),
     munit_test("/list_set_refcount", test_list_set_refcount),
+    munit_test("/list_set_self_assignment", test_list_set_self_assignment_refcount),
     munit_test("/list_free", test_list_free),
     munit_test("/list_add_refcount_lifecycle", test_list_add_refcount_lifecycle),
     munit_test(
