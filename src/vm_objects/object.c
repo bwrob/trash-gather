@@ -113,6 +113,7 @@ object_t *immortal_new()
 
     obj->is_marked = false;
     obj->refcount = OBJECT_IMMORTAL_REFCOUNT;
+
     return obj;
 }
 
@@ -148,7 +149,7 @@ object_t *float_new(
 }
 
 object_t *string_new(
-    char *value
+    const char *value
 )
 {
     size_t len = strlen(value);
@@ -166,9 +167,9 @@ object_t *string_new(
     }
 
     strcpy(dst, value);
-
     obj->kind = STRING;
     obj->data.v_string = dst;
+
     return obj;
 }
 
@@ -181,6 +182,7 @@ object_t *none_create(
     {
         return NULL;
     }
+
     obj->kind = NONE;
     return obj;
 }
@@ -197,9 +199,10 @@ static object_t *add_strings(
     object_t *b
 )
 {
-    int a_len = strlen(a->data.v_string);
-    int b_len = strlen(b->data.v_string);
-    int len = a_len + b_len + 1;
+    // Static function no need for kind guards.
+    size_t a_len = strlen(a->data.v_string);
+    size_t b_len = strlen(b->data.v_string);
+    size_t len = a_len + b_len + 1;
 
     char *dst = malloc(len * sizeof(char));
     if (dst == NULL)
@@ -302,6 +305,7 @@ int64_t object_len(
     {
         return -2;
     }
+
     switch (obj->kind)
     {
         case INVALID:

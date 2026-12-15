@@ -65,5 +65,5 @@ The EPUB is produced from Typst's experimental HTML export. `build.py`
 re-serialises it as XHTML, splits it into chapters, and packages it as
 EPUB 3.
 
-Files in this subdirectory are not indexed by the literature RAG, which
-only scans the top level of `resources/`.
+The A4 PDF is linked into `resources/cichon_2010_intro_informatics.pdf` and
+registered in `resources/references.bib` so it is indexed by the literature RAG.

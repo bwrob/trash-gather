@@ -189,7 +189,7 @@ munit_case(
     test_trace_mark_object_already_marked,
     {
         vm_new();
-        vm_stack_t *gray_objects = stack_new(8);
+        ptr_stack_t *gray_objects = stack_new(8);
         object_t *obj = integer_new(7);
 
         assert_not_null(gray_objects, "must allocate gray object stack");
@@ -275,7 +275,7 @@ munit_case(
     test_trace_null_safety,
     {
         vm_new();
-        vm_stack_t *gray_objects = stack_new(8);
+        ptr_stack_t *gray_objects = stack_new(8);
 
         trace_blacken_object(NULL, gray_objects);
         trace_mark_object(NULL, gray_objects);

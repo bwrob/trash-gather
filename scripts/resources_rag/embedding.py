@@ -64,11 +64,16 @@ def collect_embeddings(
     return embeddings
 
 
+def _escape_sql_literal(value: str) -> str:
+    """Escape single quotes for LanceDB SQL filter expressions."""
+    return value.replace("'", "''")
+
+
 def upgrade_and_merge_records(
     db: lancedb.DBConnection,
     tbl: lancedb.table.Table,
     records: list[dict[str, object]],
-    target_slug: str,
+    target_slugs: set[str],
 ) -> None:
     """Migrate legacy LanceDB table schema and merge newly indexed records."""
     import pyarrow as pa
@@ -80,7 +85,7 @@ def upgrade_and_merge_records(
     if "page_end" not in existing_arrow.schema.names:
         existing_arrow = existing_arrow.append_column("page_end", existing_arrow["page"])
 
-    mask = [str(slug) != target_slug for slug in existing_arrow["book_slug"]]
+    mask = [str(slug) not in target_slugs for slug in existing_arrow["book_slug"]]
     filtered_existing = existing_arrow.filter(mask)
     new_table = pa.Table.from_pylist(records, schema=filtered_existing.schema)
     combined = pa.concat_tables([filtered_existing, new_table])
@@ -97,15 +102,10 @@ def persist_records(
     db: lancedb.DBConnection,
     records: list[dict[str, object]],
     book_filter: str | None,
-    target_slug: str | None,
+    target_slugs: list[str] | None,
 ) -> None:
     """Store or update records in LanceDB, ensuring schema compatibility and FTS."""
-    if not has_table(db, COLLECTION_NAME):
-        tbl = db.create_table(COLLECTION_NAME, data=records, mode="overwrite")
-        ensure_fts_index(tbl)
-        return
-
-    if not (book_filter and target_slug):
+    if not has_table(db, COLLECTION_NAME) or not (book_filter and target_slugs):
         tbl = db.create_table(COLLECTION_NAME, data=records, mode="overwrite")
         ensure_fts_index(tbl)
         return
@@ -113,10 +113,11 @@ def persist_records(
     tbl = db.open_table(COLLECTION_NAME)
     field_names = [f.name for f in tbl.schema]
     if "section" in field_names and "page_end" in field_names:
-        tbl.delete(f"book_slug = '{target_slug}'")
+        for slug in target_slugs:
+            tbl.delete(f"book_slug = '{_escape_sql_literal(slug)}'")
         tbl.add(records)
     else:
-        upgrade_and_merge_records(db, tbl, records, target_slug)
+        upgrade_and_merge_records(db, tbl, records, set(target_slugs))
         tbl = db.open_table(COLLECTION_NAME)
     ensure_fts_index(tbl)
 
@@ -146,6 +147,7 @@ def execute_search(
         builder = table.search(query_vec).limit(limit)
 
     if book:
-        builder = builder.where(f"book_slug LIKE '%{book}%'")
+        escaped_book = _escape_sql_literal(book)
+        builder = builder.where(f"book_slug LIKE '%{escaped_book}%'")
 
     return builder.to_list()

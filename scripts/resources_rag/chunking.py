@@ -13,8 +13,6 @@ from models import BookMetadata, TextChunk
 
 MATH_SYMBOLS: set[str] = set("∀∃∈∉⊂⊆∪∩∧∨¬⇒⇔∑∏∫≤≥≠≈≡→←↑↓")
 CODE_INDICATORS: tuple[str, ...] = (
-    "  ",
-    "\t",
     "#include",
     "#define",
     "#ifdef",
@@ -23,6 +21,7 @@ CODE_INDICATORS: tuple[str, ...] = (
     "int ",
     "void ",
     "char *",
+    "size_t ",
     "return ",
     "if (",
     "for (",
@@ -61,7 +60,10 @@ def clean_block_text(text: str) -> tuple[str, bool]:
     if not lines:
         return "", False
 
-    is_code = any(line.startswith(CODE_INDICATORS) for line in lines) and len(lines) > 1
+    is_code = (
+        len(lines) > 1
+        and sum(1 for line in lines if line.lstrip().startswith(CODE_INDICATORS)) >= 2
+    )
     if is_code:
         cleaned_code = "\n".join(line.rstrip() for line in lines if line.strip())
         if not cleaned_code.startswith("```"):
@@ -91,7 +93,7 @@ def build_toc_lookup(doc: pymupdf.Document) -> tuple[list[int], list[str]]:
             continue
         level = int(item[0])
         title = str(item[1]).strip()
-        page = int(item[2])
+        page = item[2]
 
         while len(stack) >= level:
             stack.pop()
@@ -111,6 +113,15 @@ def build_toc_lookup(doc: pymupdf.Document) -> tuple[list[int], list[str]]:
     return [p for p, _ in sorted_pairs], [t for _, t in sorted_pairs]
 
 
+def _is_two_column_page(raw_blocks: list[tuple[Any, ...]], page_width: float) -> bool:
+    """Detect genuine two-column layouts vs single-column pages with margin notes."""
+    half = page_width / 2.0
+    left = sum(1 for b in raw_blocks if float(b[2]) <= half + 12.0)
+    right = sum(1 for b in raw_blocks if float(b[0]) >= half - 12.0)
+    spanning = sum(1 for b in raw_blocks if float(b[0]) < half - 24.0 and float(b[2]) > half + 24.0)
+    return left >= 3 and right >= 3 and spanning <= 2
+
+
 def extract_page_blocks(page: pymupdf.Page, page_num: int, sec: str) -> list[DocBlock]:
     """Extract and filter valid text/code blocks from a single page."""
     p_height = page.rect.height
@@ -119,12 +130,12 @@ def extract_page_blocks(page: pymupdf.Page, page_num: int, sec: str) -> list[Doc
     raw_blocks: list[tuple[Any, ...]] = [
         b for b in page.get_text("blocks") if len(b) > 6 and b[6] == 0
     ]
-    # Column-aware sorting: group by column threshold (half-width), then vertical (y0)
+    two_col = _is_two_column_page(raw_blocks, page.rect.width)
     half_width = page.rect.width / 2.0
 
-    def _block_sort_key(b: tuple[Any, ...]) -> tuple[int, float]:
-        col = 1 if float(b[0]) > half_width else 0
-        return (col, float(b[1]))
+    def _block_sort_key(b: tuple[Any, ...]) -> tuple[int, float, float]:
+        col = 1 if (two_col and float(b[0]) >= half_width - 12.0) else 0
+        return (col, round(float(b[1]), 1), float(b[0]))
 
     sorted_blocks = sorted(raw_blocks, key=_block_sort_key)
 
@@ -196,7 +207,7 @@ def split_oversized_block(
         chunk_idx += 1
         if end == len(words):
             break
-        st += max_words - overlap_words
+        st += max(1, max_words - overlap_words)
 
     return chunks, chunk_idx
 
@@ -244,6 +255,13 @@ def compute_overlap_blocks(
     return overlap_blocks, overlap_count
 
 
+def _is_section_boundary(curr_blocks: list[DocBlock], b: DocBlock) -> bool:
+    """Return True when b starts a different named section than curr_blocks."""
+    return bool(
+        curr_blocks and b.section and curr_blocks[0].section and b.section != curr_blocks[0].section
+    )
+
+
 def should_flush_chunk(
     curr_blocks: list[DocBlock],
     curr_words: int,
@@ -254,11 +272,20 @@ def should_flush_chunk(
     """Determine whether the current accumulator should be finalized as a chunk."""
     if not curr_blocks:
         return False
-    # Semantic heading boundary: split if section changes between blocks
-    if b.section and curr_blocks[0].section and b.section != curr_blocks[0].section:
+    if _is_section_boundary(curr_blocks, b):
         return True
-    # Word budget boundary exceeded
     return curr_words + b_words > max_words
+
+
+def _next_accumulator(
+    curr_blocks: list[DocBlock],
+    b: DocBlock,
+    overlap_words: int,
+) -> tuple[list[DocBlock], int]:
+    """Reset accumulator on section change, otherwise carry trailing overlap."""
+    if _is_section_boundary(curr_blocks, b):
+        return [], 0
+    return compute_overlap_blocks(curr_blocks, overlap_words)
 
 
 def assemble_text_chunks(
@@ -279,7 +306,8 @@ def assemble_text_chunks(
         if not b_w:
             continue
 
-        if b_w > max_words and not b.is_atomic:
+        hard_limit = int(max_words * 1.5) if b.is_atomic else max_words
+        if b_w > hard_limit:
             if curr_blocks:
                 chunks.append(make_chunk_from_blocks(curr_blocks, meta, book_slug, chunk_idx))
                 chunk_idx += 1
@@ -294,7 +322,7 @@ def assemble_text_chunks(
         if should_flush_chunk(curr_blocks, curr_words, b, b_w, max_words):
             chunks.append(make_chunk_from_blocks(curr_blocks, meta, book_slug, chunk_idx))
             chunk_idx += 1
-            curr_blocks, curr_words = compute_overlap_blocks(curr_blocks, overlap_words)
+            curr_blocks, curr_words = _next_accumulator(curr_blocks, b, overlap_words)
 
         curr_blocks.append(b)
         curr_words += b_w
@@ -308,10 +336,9 @@ def assemble_text_chunks(
 def extract_chunks_from_document(doc_path: Path, meta: BookMetadata) -> list[TextChunk]:
     """Extract structured, layout-aware text chunks across document pages."""
     try:
-        doc = pymupdf.open(doc_path)
+        with pymupdf.open(doc_path) as doc:
+            blocks = extract_document_blocks(doc)
     except Exception:  # noqa: BLE001
         return []
 
-    blocks = extract_document_blocks(doc)
-    doc.close()
     return assemble_text_chunks(blocks, meta)

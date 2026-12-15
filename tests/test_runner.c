@@ -15,7 +15,7 @@ extern MunitTest tuple_tests[];
 extern MunitTest list_tests[];
 extern MunitTest none_tests[];
 extern MunitTest frame_tests[];
-extern MunitTest vm_stack_tests[];
+extern MunitTest ptr_stack_tests[];
 extern MunitTest refcount_tests[];
 extern MunitTest bootlib_tests[];
 extern MunitTest memory_tests[];
@@ -29,7 +29,7 @@ static MunitSuite child_suites[] = {
     munit_suite("list", list_tests),
     munit_suite("none", none_tests),
     munit_suite("frame", frame_tests),
-    munit_suite("stack", vm_stack_tests),
+    munit_suite("stack", ptr_stack_tests),
     munit_suite("refcount", refcount_tests),
     munit_suite("bootlib", bootlib_tests),
     munit_suite("memory", memory_tests),

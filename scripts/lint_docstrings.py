@@ -10,7 +10,12 @@ import subprocess
 from typing import Annotated
 
 import typer
-from project_config import get_c_standard, get_cpp_standard
+from project_config import (
+    WORKSPACE_ROOT,
+    get_bench_include_flags,
+    get_c_standard,
+    get_cpp_standard,
+)
 
 app = typer.Typer(
     add_completion=False,
@@ -18,32 +23,21 @@ app = typer.Typer(
 )
 
 
-def _get_src_inc_flags() -> list[str]:
-    """Return the root -Isrc flag."""
-    workspace_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    return [f"-I{os.path.join(workspace_root, 'src')}"]
-
-
 def _run_clang_c(c_files: list[str]) -> int:
     """Run clang -Wdocumentation on C source and header files."""
     print("=== Running Clang -Wdocumentation Linting (C) ===")
-    cmd_c = (
-        [
-            "clang",
-            "-fsyntax-only",
-            "-Wdocumentation",
-            "-Wdocumentation-unknown-command",
-            "-Wdocumentation-pedantic",
-            f"-std={get_c_standard()}",
-            "-Iinclude",
-        ]
-        + _get_src_inc_flags()
-        + [
-            "-Ivendor/munit",
-            "-Ivendor/bootlib",
-        ]
-        + c_files
-    )
+    cmd_c = [
+        "clang",
+        "-fsyntax-only",
+        "-Wdocumentation",
+        "-Wdocumentation-unknown-command",
+        "-Wdocumentation-pedantic",
+        f"-std={get_c_standard()}",
+        f"-I{WORKSPACE_ROOT / 'src'}",
+        f"-I{WORKSPACE_ROOT / 'vendor' / 'munit'}",
+        f"-I{WORKSPACE_ROOT / 'vendor' / 'bootlib'}",
+        *c_files,
+    ]
 
     try:
         res = subprocess.run(cmd_c, capture_output=True, text=True, check=False)
@@ -64,31 +58,18 @@ def _run_clang_c(c_files: list[str]) -> int:
 def _run_clang_cpp(cpp_files: list[str]) -> int:
     """Run clang++ -Wdocumentation on C++ source and benchmark files."""
     print("=== Running Clang++ -Wdocumentation Linting (C++) ===")
-    bench_paths = [
-        "/opt/homebrew/opt/google-benchmark/include",
-        "/usr/local/opt/google-benchmark/include",
-        "/usr/include",
-        "/usr/local/include",
+    cmd_cpp = [
+        "clang++",
+        "-fsyntax-only",
+        "-Wdocumentation",
+        "-Wdocumentation-unknown-command",
+        "-Wdocumentation-pedantic",
+        f"-std={get_cpp_standard()}",
+        f"-I{WORKSPACE_ROOT / 'src'}",
+        f"-I{WORKSPACE_ROOT / 'vendor' / 'bootlib'}",
+        *get_bench_include_flags(),
+        *cpp_files,
     ]
-    extra_inc = ["-I" + p for p in bench_paths if os.path.isdir(p)]
-
-    cmd_cpp = (
-        [
-            "clang++",
-            "-fsyntax-only",
-            "-Wdocumentation",
-            "-Wdocumentation-unknown-command",
-            "-Wdocumentation-pedantic",
-            f"-std={get_cpp_standard()}",
-            "-Iinclude",
-        ]
-        + _get_src_inc_flags()
-        + [
-            "-Ivendor/bootlib",
-        ]
-        + extra_inc
-        + cpp_files
-    )
 
     try:
         res = subprocess.run(cmd_cpp, capture_output=True, text=True, check=False)

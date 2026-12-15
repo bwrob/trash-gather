@@ -14,22 +14,12 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from project_config import get_c_standard
+from project_config import WORKSPACE_ROOT, get_c_standard
 
 app = typer.Typer(
     add_completion=False,
     help="Verify that each C header is self-contained and compiles in isolation.",
 )
-
-
-def _get_src_inc_flags(repo_root: Path) -> list[str]:
-    """Return -I flags for include/ and src/."""
-    flags: list[str] = []
-    for name in ("include", "src"):
-        inc_dir = repo_root / name
-        if inc_dir.exists():
-            flags.append(f"-I{inc_dir}")
-    return flags
 
 
 def check_header(header_path: Path, inc_flags: list[str], c_std: str) -> bool:
@@ -51,8 +41,21 @@ def check_header(header_path: Path, inc_flags: list[str], c_std: str) -> bool:
         "-",
     ]
 
-    include_stmt = f'#include "{header_path.as_posix()}"\n'
-    result = subprocess.run(cmd, input=include_stmt, capture_output=True, text=True)
+    src_root = WORKSPACE_ROOT / "src"
+    include_target = (
+        header_path.relative_to(src_root).as_posix()
+        if header_path.is_relative_to(src_root)
+        else header_path.as_posix()
+    )
+    include_stmt = f'#include "{include_target}"\n'
+    try:
+        result = subprocess.run(
+            cmd, input=include_stmt, capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        typer.echo("❌ 'gcc' not found in PATH.", err=True)
+        return False
+
     if result.returncode != 0:
         typer.echo(f"❌ {header_path} is not self-contained:", err=True)
         if result.stderr:
@@ -66,12 +69,12 @@ def check_header(header_path: Path, inc_flags: list[str], c_std: str) -> bool:
 def main(
     dirs: Annotated[
         list[str] | None,
-        typer.Argument(help="Directories to search for header files (default: src include)."),
+        typer.Argument(help="Directories to search for header files (default: src)."),
     ] = None,
 ) -> None:
     """Check that all C header files compile cleanly in total isolation."""
-    search_dir_names = dirs if dirs else ["src", "include"]
-    repo_root = Path.cwd()
+    search_dir_names = dirs if dirs else ["src"]
+    repo_root = WORKSPACE_ROOT
     search_dirs = [repo_root / d for d in search_dir_names]
 
     headers: list[Path] = []
@@ -83,7 +86,7 @@ def main(
         typer.echo("No header files found in specified directories.")
         return
 
-    inc_flags = _get_src_inc_flags(repo_root)
+    inc_flags = [f"-I{repo_root / 'src'}"]
     c_std = get_c_standard()
 
     failures = 0

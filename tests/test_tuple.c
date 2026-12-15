@@ -10,6 +10,7 @@
 #include "vm_objects/object.h"
 #include "vm_objects/tuple.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -789,6 +790,56 @@ munit_case(
     }
 );
 
+/**
+ * @brief Adversarial test: tuple_new rejects overflowing sizes, rejects NULL
+ * elements without leaking or leaving uninitialized tracked tuples, allocates
+ * exact flexible-array byte size, and tuple_add rejects NULL / non-TUPLE inputs.
+ */
+munit_case(
+    RUN,
+    test_tuple_guards_and_overflow,
+    {
+        vm_new();
+        object_t *elem = integer_new(1);
+        object_t *tup = tuple_new_1(elem);
+        object_t *items[1] = {elem};
+
+        // Exact flexible-array footprint: header + N * sizeof(object_t *)
+        assert_size(
+            boot_ptr_size(tup->data.v_tuple), ==,
+            sizeof(tuple_t) + (1 * sizeof(object_t *)),
+            "tuple payload must allocate pointer slots, not full object_t structs"
+        );
+
+        // Overflow size must fail fast without touching items[]
+        assert_null(tuple_new(items, SIZE_MAX));
+
+        // NULL element midway must not leak or leave a poisoned tuple in vm->objects
+        size_t tracked_before = vm_get_current()->objects->count;
+        object_t *bad_items[2];
+        bad_items[0] = elem;
+        bad_items[1] = NULL;
+        assert_null(tuple_new(bad_items, 2));
+        assert_size(
+            vm_get_current()->objects->count, ==, tracked_before,
+            "failed tuple_new must not leave a tracked object in vm->objects"
+        );
+
+        // tuple_add NULL and wrong-kind guards
+        assert_null(tuple_add(NULL, tup));
+        assert_null(tuple_add(tup, NULL));
+        assert_null(tuple_add(NULL, NULL));
+        assert_null(tuple_add(elem, tup));
+        assert_null(tuple_add(tup, elem));
+
+        // Pure refcount parity: no orphaned tuple leaked by bad_items failure
+        object_refcount_dec(tup);
+        object_refcount_dec(elem);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest tuple_tests[] = {
     munit_test("/tuple_0_empty", test_tuple_0_empty),
     munit_test("/tuple_0_from_array", test_tuple_0_from_array),
@@ -829,5 +880,6 @@ MunitTest tuple_tests[] = {
         "/tuple_add_mid_failure_with_none",
         test_tuple_add_mid_failure_with_none
     ),
+    munit_test("/tuple_guards_and_overflow", test_tuple_guards_and_overflow),
     munit_null_test,
 };

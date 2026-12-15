@@ -13,18 +13,17 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from project_config import WORKSPACE_ROOT, get_c_standard
 
 app = typer.Typer(
     add_completion=False,
     help="Inspect exact byte-level memory layouts of C structs and unions.",
 )
 
-WORKSPACE_ROOT: Path = Path(__file__).resolve().parent.parent
-
 
 def get_include_flags() -> list[str]:
     """Return clang include flags for the workspace."""
-    inc_dirs = ["include", "src", "vendor/munit", "vendor/bootlib"]
+    inc_dirs = ["src", "vendor/munit", "vendor/bootlib"]
     flags: list[str] = []
     for d in inc_dirs:
         p = WORKSPACE_ROOT / d
@@ -40,7 +39,7 @@ def dump_record_layouts(source_file: Path) -> dict[str, str]:
 
     cmd: list[str] = [
         "clang",
-        "-std=c17",
+        f"-std={get_c_standard()}",
         *get_include_flags(),
         "-include",
         "bootlib.h",
@@ -50,9 +49,19 @@ def dump_record_layouts(source_file: Path) -> dict[str, str]:
         str(source_file),
     ]
 
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    output = proc.stdout + proc.stderr
-    blocks = output.split("*** Dumping AST Record Layout")
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        typer.secho(f"Compiler not found: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+
+    if proc.returncode != 0:
+        typer.secho(f"Clang failed to parse {source_file}:", fg=typer.colors.RED, err=True)
+        if proc.stderr:
+            typer.echo(proc.stderr.strip(), err=True)
+        raise typer.Exit(code=1)
+
+    blocks = proc.stdout.split("*** Dumping AST Record Layout")
 
     records: dict[str, str] = {}
     for block in blocks:

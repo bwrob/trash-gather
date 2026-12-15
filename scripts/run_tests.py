@@ -30,6 +30,7 @@ def _flush_failure_log(
     timestamp: str,
     seed: str,
     lines: list[str],
+    runner_cmd: str,
 ) -> Path:
     """Write recorded failure output lines with full diagnostic header to timestamped log."""
     safe_name = test_name.replace("/", "_")
@@ -43,7 +44,7 @@ def _flush_failure_log(
         f"PRNG SEED:     {seed}\n",
     ]
     if test_name != "runner":
-        header.append(f"REPRO COMMAND: ./bin/test_runner {test_name}\n")
+        header.append(f"REPRO COMMAND: {runner_cmd} {test_name}\n")
     header.append(
         "================================================================================\n\n"
     )
@@ -57,9 +58,10 @@ def _flush_failure_log(
 class TestStreamParser:
     """Stream parser for munit test runner stdout."""
 
-    def __init__(self, failures_dir: Path, run_timestamp: str) -> None:
+    def __init__(self, failures_dir: Path, run_timestamp: str, runner_cmd: str) -> None:
         self.failures_dir = failures_dir
         self.run_timestamp = run_timestamp
+        self.runner_cmd = runner_cmd
         self.current_test_name: str | None = None
         self.current_lines: list[str] = []
         self.failed_tests: list[tuple[str, Path]] = []
@@ -76,6 +78,7 @@ class TestStreamParser:
                 self.run_timestamp,
                 self.current_seed,
                 self.current_lines,
+                self.runner_cmd,
             )
             self.failed_tests.append((self.current_test_name, log_path))
             self.current_test_name = None
@@ -187,7 +190,8 @@ def _print_summary(
 
 def main() -> int:
     """Run unit test binary, stream failures to .failures/, and print summary."""
-    bin_path = Path(os.environ.get("TRASH_GATHER_TEST_RUNNER", "bin/test_runner")).resolve()
+    runner_env = os.environ.get("TRASH_GATHER_TEST_RUNNER", "./bin/test_runner")
+    bin_path = Path(runner_env).resolve()
     if not bin_path.is_file():
         sys.stderr.write(f"{RED}Error: test runner not found at {bin_path}{RESET}\n")
         return 1
@@ -209,13 +213,15 @@ def main() -> int:
         env=env,
     )
 
-    parser = TestStreamParser(failures_dir, run_timestamp)
+    parser = TestStreamParser(failures_dir, run_timestamp, runner_env)
     if proc.stdout is not None:
         for line in proc.stdout:
             parser.handle_line(line)
     return_code = proc.wait()
     parser.finish(return_code)
     _print_summary(parser.failed_tests, parser.summary_info, run_timestamp)
+    if return_code < 0:
+        return 128 + abs(return_code)
     return return_code if return_code > 0 else int(bool(parser.failed_tests))
 
 

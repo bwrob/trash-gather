@@ -2,7 +2,6 @@
 
 #include "vm_objects/object.h"
 
-#include <stdint.h>
 #include <stdlib.h>
 
 object_t *list_new(
@@ -34,7 +33,11 @@ bool list_set(
     object_t *value
 )
 {
-    if (list == NULL || value == NULL)
+    if (list == NULL)
+    {
+        return false;
+    }
+    if (value == NULL)
     {
         return false;
     }
@@ -47,12 +50,13 @@ bool list_set(
         return false;
     }
 
+    object_refcount_inc(value);
     if (list->data.v_list.elements[index] != NULL)
     {
         object_refcount_dec(list->data.v_list.elements[index]);
     }
     list->data.v_list.elements[index] = value;
-    object_refcount_inc(value);
+
     return true;
 }
 
@@ -74,7 +78,6 @@ object_t *list_get(
         return NULL;
     }
 
-    // Get the value directly now (already checked size constraint)
     return list->data.v_list.elements[index];
 }
 
@@ -83,11 +86,19 @@ object_t *list_add(
     object_t *b
 )
 {
+    if (a == NULL || b == NULL)
+    {
+        return NULL;
+    }
+    if (a->kind != LIST || b->kind != LIST)
+    {
+        return NULL;
+    }
+
     size_t a_len = a->data.v_list.size;
     size_t b_len = b->data.v_list.size;
-    size_t length = a_len + b_len;
 
-    object_t *list = list_new(length);
+    object_t *list = list_new(a_len + b_len);
     if (list == NULL)
     {
         return NULL;
@@ -101,5 +112,6 @@ object_t *list_add(
     {
         list_set(list, i + a_len, list_get(b, i));
     }
+
     return list;
 }

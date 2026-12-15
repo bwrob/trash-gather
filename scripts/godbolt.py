@@ -12,6 +12,7 @@ from typing import Annotated, Any
 
 import requests
 import typer
+from project_config import get_c_standard
 
 app = typer.Typer(
     add_completion=False,
@@ -20,12 +21,13 @@ app = typer.Typer(
 
 GODBOLT_API_URL: str = "https://godbolt.org/api"
 DEFAULT_COMPILER: str = "cclang1810"  # Clang 18.1.0
+DEFAULT_OPTIONS: str = f"-O3 -std={get_c_standard()}"
 
 
 def query_godbolt_compilation(
     code: str,
     compiler_id: str = DEFAULT_COMPILER,
-    options: str = "-O3 -std=c17",
+    options: str = DEFAULT_OPTIONS,
 ) -> dict[str, Any]:
     """Submit code to Godbolt API and return parsed assembly and diagnostics."""
     endpoint = f"{GODBOLT_API_URL}/compiler/{compiler_id}/compile"
@@ -90,11 +92,14 @@ def compile_code(
     options: Annotated[
         str,
         typer.Option("--options", "-o", help="Compiler flags (e.g. '-O3 -std=c17')"),
-    ] = "-O3 -std=c17",
+    ] = DEFAULT_OPTIONS,
 ) -> None:
     """Compile C snippet via Godbolt and display assembly."""
     result = query_godbolt_compilation(code, compiler, options)
     formatted = format_compilation_result(result, compiler, options)
+    if "error" in result:
+        typer.echo(formatted, err=True)
+        raise typer.Exit(code=1)
     typer.echo(formatted)
 
 

@@ -14,13 +14,13 @@ from typing import Annotated
 
 import requests
 import typer
+from project_config import WORKSPACE_ROOT
 
 app = typer.Typer(
     add_completion=False,
     help="Fetch, cache, and search canonical CPython runtime sources.",
 )
 
-WORKSPACE_ROOT: Path = Path(__file__).resolve().parent.parent
 CACHE_DIR: Path = WORKSPACE_ROOT / ".cache" / "cpython"
 CPYTHON_RAW_BASE: str = "https://raw.githubusercontent.com/python/cpython/main"
 
@@ -37,10 +37,21 @@ CANONICAL_CPYTHON_FILES: dict[str, str] = {
 }
 
 
+def _resolve_cache_path(relative_path: str) -> Path:
+    """Resolve relative_path safely inside CACHE_DIR, rejecting traversal."""
+    candidate = Path(relative_path)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise ValueError(f"Invalid CPython relative path: '{relative_path}'")
+    resolved = (CACHE_DIR / candidate).resolve()
+    if not resolved.is_relative_to(CACHE_DIR.resolve()):
+        raise ValueError(f"Path escapes cache directory: '{relative_path}'")
+    return resolved
+
+
 def fetch_cpython_file(relative_path: str) -> tuple[str, bool]:
     """Fetch CPython file from local cache or download from GitHub."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_path = CACHE_DIR / relative_path
+    cache_path = _resolve_cache_path(relative_path)
 
     if cache_path.is_file():
         return cache_path.read_text(encoding="utf-8", errors="replace"), True
@@ -53,8 +64,19 @@ def fetch_cpython_file(relative_path: str) -> tuple[str, bool]:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(content, encoding="utf-8")
         return content, False
-    except Exception as exc:  # noqa: BLE001
-        return f"Error fetching {relative_path} from CPython repository: {exc}", False
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            f"Error fetching {relative_path} from CPython repository: {exc}"
+        ) from exc
+
+
+def _load_or_exit(rel_path: str) -> tuple[str, bool]:
+    """Load a CPython file or exit cleanly with a red error message."""
+    try:
+        return fetch_cpython_file(rel_path)
+    except (ValueError, RuntimeError) as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
 
 
 @app.command()
@@ -68,11 +90,7 @@ def view(
 ) -> None:
     """View a range of lines from a CPython source file."""
     rel_path = CANONICAL_CPYTHON_FILES.get(path_or_slug, path_or_slug)
-    content, cached = fetch_cpython_file(rel_path)
-
-    if content.startswith("Error fetching"):
-        typer.secho(content, fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1)
+    content, cached = _load_or_exit(rel_path)
 
     lines = content.splitlines()
     total = len(lines)
@@ -103,14 +121,15 @@ def search(
 ) -> None:
     """Search for a keyword in a CPython source file."""
     rel_path = CANONICAL_CPYTHON_FILES.get(path_or_slug, path_or_slug)
-    content, _ = fetch_cpython_file(rel_path)
+    content, _ = _load_or_exit(rel_path)
 
-    if content.startswith("Error fetching"):
-        typer.secho(content, fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1)
+    try:
+        regex = re.compile(query, re.IGNORECASE)
+    except re.error as exc:
+        typer.secho(f"Invalid regex '{query}': {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
 
     lines = content.splitlines()
-    regex = re.compile(query, re.IGNORECASE)
     matched_indices = [idx for idx, ln in enumerate(lines) if regex.search(ln)]
 
     if not matched_indices:

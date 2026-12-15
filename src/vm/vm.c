@@ -127,7 +127,7 @@ void vm_trace(
         return;
     }
 
-    vm_stack_t *gray_objects = stack_new(8);
+    ptr_stack_t *gray_objects = stack_new(8);
     if (gray_objects == NULL)
     {
         return;
@@ -160,7 +160,7 @@ void vm_trace(
 
 void trace_mark_object(
     object_t *obj,
-    vm_stack_t *gray_objects
+    ptr_stack_t *gray_objects
 )
 {
     if (obj == NULL || obj->is_marked || object_is_immortal(obj))
@@ -177,13 +177,13 @@ static void trace_mark_object_visitor(
     void *ctx
 )
 {
-    vm_stack_t *gray_objects = (vm_stack_t *)ctx;
+    ptr_stack_t *gray_objects = (ptr_stack_t *)ctx;
     trace_mark_object(obj, gray_objects);
 }
 
 void trace_blacken_object(
     object_t *obj,
-    vm_stack_t *gray_objects
+    ptr_stack_t *gray_objects
 )
 {
     object_visit_children(obj, trace_mark_object_visitor, gray_objects);

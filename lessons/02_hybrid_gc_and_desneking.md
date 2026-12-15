@@ -17,7 +17,7 @@ ______
   typedef struct sigaltstack stack_t;
   ```
 
-- **Transferable Principle:** C has a single global namespace for type identifiers. Library and runtime data structures must **always** carry a subsystem prefix (e.g., `vm_stack_t`, `gc_node_t`, `py_tuple_t`). Never assume short, common words are available in C headers.
+- **Transferable Principle:** C has a single global namespace for type identifiers. Library and runtime data structures must **always** carry a subsystem prefix (e.g., `ptr_stack_t`, `gc_node_t`, `py_tuple_t`). Never assume short, common words are available in C headers.
 
 ______
 

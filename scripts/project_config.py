@@ -34,3 +34,14 @@ def get_cpp_standard() -> str:
     if "CPP_STD" in os.environ:
         return os.environ["CPP_STD"]
     return _extract_from_justfile("CPP_STD", default="c++17")
+
+
+def get_bench_include_flags() -> list[str]:
+    """Return -I flags for system Google Benchmark headers."""
+    bench_paths = (
+        "/opt/homebrew/opt/google-benchmark/include",
+        "/usr/local/opt/google-benchmark/include",
+        "/usr/include",
+        "/usr/local/include",
+    )
+    return [f"-I{p}" for p in bench_paths if os.path.isdir(p)]

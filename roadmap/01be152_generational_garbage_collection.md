@@ -61,7 +61,7 @@ ______
 
 1. **Step-by-Step Execution Sequence**:
    - Add `uint8_t generation;` and `uint8_t survival_count;` to `struct Object` in `src/vm_objects/object.h`.
-   - Replace `vm_stack_t *objects;` in `vm_t` (`src/vm/vm.h`) with `vm_stack_t *gen0_objects;` and `vm_stack_t *gen1_objects;`.
+   - Replace `ptr_stack_t *objects;` in `vm_t` (`src/vm/vm.h`) with `ptr_stack_t *gen0_objects;` and `ptr_stack_t *gen1_objects;`.
    - Update `vm_new` and `vm_free` in `src/vm/vm.c` to allocate and tear down both generational lists.
    - Update `vm_track_object` to push to `gen0_objects`.
    - Update `sweep()` in `src/vm/vm.c` to sweep both lists, increment `survival_count`, and move promoted objects from `gen0` to `gen1`.

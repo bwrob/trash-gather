@@ -54,8 +54,8 @@ ______
 
 1. **Step-by-Step Execution Sequence**:
    - Reuse the builder from [Dynamic String Builder & Safe Formatting](4911b8b_dynamic_string_builder.md).
-   - Implement cycle-tracking stack `vm_stack_t *visiting` to record objects currently in the active print recursion chain.
-   - Implement recursive formatter `object_format_recursive(object_t *obj, str_builder_t *sb, vm_stack_t *visiting)` in `src/vm_objects/object.c`.
+   - Implement cycle-tracking stack `ptr_stack_t *visiting` to record objects currently in the active print recursion chain.
+   - Implement recursive formatter `object_format_recursive(object_t *obj, str_builder_t *sb, ptr_stack_t *visiting)` in `src/vm_objects/object.c`.
    - Implement public API `char *object_to_string(object_t *obj)` and `void object_print(object_t *obj)` in `src/vm_objects/object.h` and `src/vm_objects/object.c`.
    - Write comprehensive unit tests in `tests/test_object.c`.
 1. **File Touchpoints**:

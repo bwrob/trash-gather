@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from project_config import WORKSPACE_ROOT
 
 app = typer.Typer(
     add_completion=False,
@@ -45,7 +46,7 @@ def main(
             "-r",
             help="Path to the target README file to update.",
         ),
-    ] = Path("README.md"),
+    ] = WORKSPACE_ROOT / "README.md",
     dag_file: Annotated[
         Path,
         typer.Option(
@@ -53,7 +54,7 @@ def main(
             "-d",
             help="Path to the saved Mermaid DAG file (e.g. docs/header_dag.mmd).",
         ),
-    ] = Path("docs/header_dag.mmd"),
+    ] = WORKSPACE_ROOT / "docs/header_dag.mmd",
     check: Annotated[
         bool,
         typer.Option(
@@ -81,15 +82,13 @@ def main(
         re.DOTALL,
     )
 
-    if not pattern.search(readme_content):
+    current_match = pattern.search(readme_content)
+    if current_match is None:
         typer.echo(
             f"ERROR: Delimiters '{START_MARKER}' and '{END_MARKER}' not found in {readme}.",
             err=True,
         )
         raise typer.Exit(code=1)
-
-    current_match = pattern.search(readme_content)
-    assert current_match is not None  # Guaranteed by check above
 
     if current_match.group(0) == expected_block:
         if check:
@@ -103,7 +102,7 @@ def main(
         )
         raise typer.Exit(code=1)
 
-    new_readme_content = pattern.sub(expected_block, readme_content)
+    new_readme_content = pattern.sub(lambda _: expected_block, readme_content)
     readme.write_text(new_readme_content, encoding="utf-8")
     typer.echo(f"✓ Updated header DAG in {readme}.")
 
