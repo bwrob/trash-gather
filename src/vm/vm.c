@@ -21,6 +21,19 @@ vm_t *vm_get_current(
     return CURRENT_VM;
 }
 
+static void object_refcount_dec_visitor(
+    object_t *obj,
+    void *ctx
+)
+{
+    (void)ctx;
+    // Skip dying objects.
+    if (obj != NULL && obj->is_marked)
+    {
+        object_refcount_dec(obj);
+    }
+}
+
 void vm_sweep(
     void
 )
@@ -32,10 +45,9 @@ void vm_sweep(
     }
 
     /* Pass 1:
-    Decref live children and free payloads for unmarked objects
+
+    Decref live children and free payloads for unmarked objects.
     Notice that we cannot unmark live objects (obj->is_marked = false) until
-    Pass 2. If Pass 1 unmarks objects on the fly, a later unmarked container
-    visiting a live child might see is_marked == false and fail to decref it!
     */
     for (size_t i = 0; i < vm->objects->count; i++)
     {
@@ -44,12 +56,15 @@ void vm_sweep(
         {
             continue;
         }
-        object_decref_children(obj, true);
+        object_visit_children(obj, object_refcount_dec_visitor, NULL);
         object_free_payload(obj);
     }
 
     /*Pass 2:
-    Free dead headers and unmark surviving objects
+
+    Free dead headers and unmark surviving objects.
+    If Pass 1 unmarks objects on the fly, a later unmarked container
+    visiting a live child might see is_marked == false and fail to decref it!
     */
     for (size_t i = 0; i < vm->objects->count; i++)
     {
@@ -67,7 +82,7 @@ void vm_sweep(
         vm->objects->data[i] = NULL;
     }
 
-    // --- Compaction & Re-indexing ---
+    // Compaction & Re-indexing
     stack_remove_nulls(vm->objects);
     for (size_t i = 0; i < vm->objects->count; i++)
     {

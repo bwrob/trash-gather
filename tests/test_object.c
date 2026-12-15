@@ -653,9 +653,9 @@ static void noop_visitor(
 }
 
 /**
- * @brief Adversarial test: object_visit_children and object_decref_children
- * safely handle NULL objects, NULL visitors, empty containers, and all
- * non-container object kinds without invoking the callback.
+ * @brief Adversarial test: object_visit_children safely handles NULL objects,
+ * NULL visitors, empty containers, and all non-container object kinds without
+ * invoking the callback.
  */
 munit_case(
     RUN,
@@ -679,8 +679,6 @@ munit_case(
         object_visit_children(NULL, record_child_visitor, &rec);
         object_visit_children(non_empty_list, NULL, &rec);
         object_visit_children(NULL, NULL, NULL);
-        object_decref_children(NULL, false);
-        object_decref_children(NULL, true);
         assert_size(rec.count, ==, 0, "NULL guards must never invoke visitor");
 
         // Non-containers and empty containers must yield zero visits

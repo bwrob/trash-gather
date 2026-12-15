@@ -69,37 +69,20 @@ void object_free_payload(
     }
 }
 
-static void object_refcount_dec_helper(
+static void object_refcount_dec_visitor(
     object_t *obj,
-    void *live_only
+    void *ctx
 )
 {
-    bool live_only_value = *(bool *)live_only;
-
-    if (obj == NULL)
-    {
-        return;
-    }
-    if (!live_only_value || obj->is_marked)
-    {
-        object_refcount_dec(obj);
-    }
-}
-
-void object_decref_children(
-    object_t *obj,
-    bool live_only
-)
-{
-    object_visit_children(obj, object_refcount_dec_helper, (void *)&live_only);
+    (void)ctx;
+    object_refcount_dec(obj);
 }
 
 void object_free(
     object_t *obj
 )
 {
-    bool live_only = false;
-    object_decref_children(obj, live_only);
+    object_visit_children(obj, object_refcount_dec_visitor, NULL);
     object_free_payload(obj);
     vm_untrack_object(obj);
     free(obj);

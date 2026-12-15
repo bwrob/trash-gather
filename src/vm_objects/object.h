@@ -50,10 +50,6 @@ void object_refcount_inc(
 void object_refcount_dec(
     object_t *obj
 );
-void object_decref_children(
-    object_t *obj,
-    bool live_only
-);
 void object_free_payload(
     object_t *obj
 );
