@@ -13,8 +13,6 @@ from models import BookMetadata, TextChunk
 
 MATH_SYMBOLS: set[str] = set("∀∃∈∉⊂⊆∪∩∧∨¬⇒⇔∑∏∫≤≥≠≈≡→←↑↓")
 CODE_INDICATORS: tuple[str, ...] = (
-    "  ",
-    "\t",
     "#include",
     "#define",
     "#ifdef",
@@ -23,6 +21,7 @@ CODE_INDICATORS: tuple[str, ...] = (
     "int ",
     "void ",
     "char *",
+    "size_t ",
     "return ",
     "if (",
     "for (",
@@ -61,7 +60,10 @@ def clean_block_text(text: str) -> tuple[str, bool]:
     if not lines:
         return "", False
 
-    is_code = any(line.startswith(CODE_INDICATORS) for line in lines) and len(lines) > 1
+    is_code = (
+        len(lines) > 1
+        and sum(1 for line in lines if line.lstrip().startswith(CODE_INDICATORS)) >= 2
+    )
     if is_code:
         cleaned_code = "\n".join(line.rstrip() for line in lines if line.strip())
         if not cleaned_code.startswith("```"):
@@ -91,7 +93,7 @@ def build_toc_lookup(doc: pymupdf.Document) -> tuple[list[int], list[str]]:
             continue
         level = int(item[0])
         title = str(item[1]).strip()
-        page = int(item[2])
+        page = item[2]
 
         while len(stack) >= level:
             stack.pop()
@@ -111,6 +113,15 @@ def build_toc_lookup(doc: pymupdf.Document) -> tuple[list[int], list[str]]:
     return [p for p, _ in sorted_pairs], [t for _, t in sorted_pairs]
 
 
+def _is_two_column_page(raw_blocks: list[tuple[Any, ...]], page_width: float) -> bool:
+    """Detect genuine two-column layouts vs single-column pages with margin notes."""
+    half = page_width / 2.0
+    left = sum(1 for b in raw_blocks if float(b[2]) <= half + 12.0)
+    right = sum(1 for b in raw_blocks if float(b[0]) >= half - 12.0)
+    spanning = sum(1 for b in raw_blocks if float(b[0]) < half - 24.0 and float(b[2]) > half + 24.0)
+    return left >= 3 and right >= 3 and spanning <= 2
+
+
 def extract_page_blocks(page: pymupdf.Page, page_num: int, sec: str) -> list[DocBlock]:
     """Extract and filter valid text/code blocks from a single page."""
     p_height = page.rect.height
@@ -119,12 +130,12 @@ def extract_page_blocks(page: pymupdf.Page, page_num: int, sec: str) -> list[Doc
     raw_blocks: list[tuple[Any, ...]] = [
         b for b in page.get_text("blocks") if len(b) > 6 and b[6] == 0
     ]
-    # Column-aware sorting: group by column threshold (half-width), then vertical (y0)
+    two_col = _is_two_column_page(raw_blocks, page.rect.width)
     half_width = page.rect.width / 2.0
 
-    def _block_sort_key(b: tuple[Any, ...]) -> tuple[int, float]:
-        col = 1 if float(b[0]) > half_width else 0
-        return (col, float(b[1]))
+    def _block_sort_key(b: tuple[Any, ...]) -> tuple[int, float, float]:
+        col = 1 if (two_col and float(b[0]) >= half_width - 12.0) else 0
+        return (col, round(float(b[1]), 1), float(b[0]))
 
     sorted_blocks = sorted(raw_blocks, key=_block_sort_key)
 
@@ -295,7 +306,8 @@ def assemble_text_chunks(
         if not b_w:
             continue
 
-        if b_w > max_words and not b.is_atomic:
+        hard_limit = int(max_words * 1.5) if b.is_atomic else max_words
+        if b_w > hard_limit:
             if curr_blocks:
                 chunks.append(make_chunk_from_blocks(curr_blocks, meta, book_slug, chunk_idx))
                 chunk_idx += 1
