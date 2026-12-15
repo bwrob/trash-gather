@@ -4,10 +4,10 @@ Roadmap Linter & DAG Consistency Validator.
 
 Validates:
 1. Hash integrity: Filename prefixes match sha256(slug)[:7].
-2. Schema compliance: Required metadata fields and 5 numbered sections.
+2. Schema compliance: Required metadata fields and six numbered sections.
 3. Link integrity: All markdown links resolve to existing files.
-4. Mermaid graph consistency: All milestones are represented in the DAG.
-5. Single source of truth: Root README links to roadmap/README.md.
+4. Index and Mermaid status and prerequisites agree with the milestone files.
+5. Root README links to roadmap/README.md.
 """
 
 from __future__ import annotations
@@ -18,6 +18,14 @@ import os
 import re
 import sys
 from pathlib import Path
+
+from generate_roadmap_dag import compute_transitive_reduction, load_milestones, prerequisite_ids
+
+STATUS_DISPLAY = {
+    "Planned": ("📋 Planned", "planned"),
+    "In Progress": ("⏳ In Progress", "inProgress"),
+    "Completed": ("✅ Completed", "completed"),
+}
 
 REQUIRED_SECTIONS = [
     "## 1. Objective & Technical Scope",
@@ -123,7 +131,7 @@ def validate_milestone_file(path: Path) -> tuple[str, list[str]]:
     return hash_id, errors
 
 
-def validate_roadmap_index(roadmap_readme: Path, milestone_hashes: dict[str, Path]) -> list[str]:
+def validate_roadmap_index(roadmap_readme: Path) -> list[str]:
     """Validate roadmap/README.md links and Mermaid DAG completeness."""
     errors: list[str] = []
     if not roadmap_readme.exists():
@@ -141,25 +149,51 @@ def validate_roadmap_index(roadmap_readme: Path, milestone_hashes: dict[str, Pat
         return errors
 
     mermaid_code = mermaid_match.group(1)
-    # Find all node definitions containing hash IDs (e.g., m_d9c6780["..."])
-    nodes_in_mermaid = set(re.findall(r"m_([a-f0-9]{7})\[", mermaid_code)) | set(
-        re.findall(r'\["([a-f0-9]{7}):\s*[^"]+"\]', mermaid_code)
+    milestones = load_milestones(roadmap_readme.parent)
+    nodes = re.findall(r'^\s*m_([a-f0-9]{7})\["[^\n]*?"\]:::(\w+)\s*$', mermaid_code, re.M)
+    rows = re.findall(
+        r"^ +\- \*\*ID:\*\* `([a-f0-9]{7})`\n"
+        r" +\- \*\*Status:\*\* ([^\n]+)\n"
+        r" +\- \*\*Difficulty:\*\* [^\n]+\n"
+        r" +\- \*\*Prerequisites:\*\* ([^\n]+)",
+        content[mermaid_match.end() :],
+        re.M,
     )
-
-    # Check that all milestone files are represented in the Mermaid DAG
-    for hash_id, path in milestone_hashes.items():
-        if hash_id not in nodes_in_mermaid:
+    index = {key: (status, prerequisite_ids(prereqs)) for key, status, prereqs in rows}
+    classes = dict(nodes)
+    for label, entries, count in (
+        ("index", index, len(rows)),
+        ("Mermaid nodes", classes, len(nodes)),
+    ):
+        if entries.keys() != milestones.keys() or len(entries) != count:
+            missing = sorted(milestones.keys() - entries.keys())
+            unknown = sorted(entries.keys() - milestones.keys())
             errors.append(
-                f"{roadmap_readme}: Milestone '{hash_id}' ({path.name}) is missing from Mermaid DAG"
+                f"{roadmap_readme}: {label} IDs differ "
+                f"(missing={missing}, unknown={unknown}, duplicates={len(entries) != count})"
             )
 
-    # Check that all Mermaid nodes correspond to real milestone files
-    for node_hash in nodes_in_mermaid:
-        if node_hash not in milestone_hashes:
+    for key, milestone in milestones.items():
+        status = STATUS_DISPLAY.get(milestone["status"])
+        if status is None:
+            errors.append(f"{milestone['file']}: Invalid status {milestone['status']!r}")
+        elif index.get(key) != (status[0], milestone["prereqs"]) or classes.get(key) != status[1]:
             errors.append(
-                f"{roadmap_readme}: Mermaid DAG contains unknown milestone hash '{node_hash}'"
+                f"{roadmap_readme}: Status or prerequisites for {key} "
+                f"differ from {milestone['file'].name}"
             )
 
+    try:
+        expected_edges = set(compute_transitive_reduction(milestones))
+    except ValueError as exc:
+        errors.append(f"{roadmap_readme}: Invalid prerequisite graph: {exc}")
+    else:
+        actual_edges = set(re.findall(r"\bm_([a-f0-9]{7}) --> m_([a-f0-9]{7})\b", mermaid_code))
+        if actual_edges != expected_edges:
+            errors.append(
+                f"{roadmap_readme}: Mermaid edges differ from the milestone prerequisites. "
+                "Run 'just update-dag'."
+            )
     return errors
 
 
@@ -198,15 +232,17 @@ def main() -> int:
 
     print(f"=== Validating {len(milestone_files)} Roadmap Milestones & DAG ===")
     all_errors: list[str] = []
-    milestone_hashes: dict[str, Path] = {}
+    milestone_hashes: set[str] = set()
 
     for mf in milestone_files:
         hash_id, errs = validate_milestone_file(mf)
+        if hash_id in milestone_hashes:
+            all_errors.append(f"{mf}: Duplicate milestone ID {hash_id}")
         if hash_id:
-            milestone_hashes[hash_id] = mf
+            milestone_hashes.add(hash_id)
         all_errors.extend(errs)
 
-    index_errors = validate_roadmap_index(roadmap_readme, milestone_hashes)
+    index_errors = validate_roadmap_index(roadmap_readme)
     all_errors.extend(index_errors)
 
     root_errors = validate_root_readme(root_readme, roadmap_readme)

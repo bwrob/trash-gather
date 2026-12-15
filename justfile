@@ -15,7 +15,7 @@ export CPP_STD := "c++17"
 # C Compiler & Build Tooling
 
 CC := "gcc"
-CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
 SRC_CFLAGS := CFLAGS + " -Wpedantic"
 COV_FLAGS := CFLAGS + " --coverage"
 SRC_COV_FLAGS := SRC_CFLAGS + " --coverage"
@@ -115,7 +115,7 @@ watch:
 leaks: test-build
     leaks --atExit -- ./{{ BIN_DIR }}/test_runner
 
-# Measure line coverage using gcov / llvm-cov
+# Require complete line coverage for all runtime translation units
 coverage: mkdir-bin
     @rm -f {{ BIN_DIR }}/*.gcda {{ BIN_DIR }}/*.gcno
     {{ CC }} {{ CFLAGS }} -Wno-error -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
@@ -130,19 +130,8 @@ coverage: mkdir-bin
         {{ CC }} {{ COV_FLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
     done
     {{ CC }} {{ COV_FLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/munit.o {{ TEST_OBJS }} {{ BIN_DIR }}/test_runner.o -o {{ BIN_DIR }}/cov_runner
-    ./{{ BIN_DIR }}/cov_runner > /dev/null
-    @set -e; \
-    if command -v xcrun >/dev/null 2>&1; then \
-        GCOV_OUT=$(xcrun llvm-cov gcov {{ SRC_OBJS }}); \
-    else \
-        GCOV_OUT=$(gcov {{ SRC_OBJS }}); \
-    fi; \
-    printf '%s\n' "$GCOV_OUT"; \
-    rm -f *.gcov; \
-    if printf '%s\n' "$GCOV_OUT" | grep -E '^Lines executed:' | grep -vq '100\.00%'; then \
-        echo "ERROR: Line coverage is below 100.00%!"; \
-        exit 1; \
-    fi
+    TRASH_GATHER_TEST_RUNNER={{ BIN_DIR }}/cov_runner uv run python scripts/run_tests.py
+    uv run python scripts/check_coverage.py
 
 # Build the main sandbox executable
 build: src-objs
@@ -152,6 +141,11 @@ build: src-objs
 # Run the main sandbox executable
 run: build
     ./{{ BIN_DIR }}/main_app
+
+# Exercise the standalone demo and verify its bootlib leak check
+smoke: build
+    @output=$(./{{ BIN_DIR }}/main_app) || exit $?; printf '%s\n' "$output"; \
+        printf '%s\n' "$output" | grep -Fxq 'All memory cleanly freed!'
 
 # Remove build artifacts and temporary files
 clean:
@@ -325,7 +319,7 @@ bench-build: bench-objs
 bench: bench-build
     ./{{ BIN_DIR }}/bench_runner
 
-# Run all prek hooks manually across all files
+# Run read-only prek checks across all tracked files
 check:
     uv run prek run --all-files
 

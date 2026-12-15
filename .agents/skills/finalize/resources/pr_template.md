@@ -17,7 +17,7 @@ ______
 ### Verification & Quality Gates
 - [x] **Compiler Verification:** Clean build with zero warnings under ISO C17 (`-std=c17 -Wall -Wextra -Wswitch -Wpedantic -Wshadow -Wstrict-prototypes`) (`just build`)
 - [x] **Unit & Leak Tests:** Full test suite passes cleanly with zero memory leaks via `assert(boot_all_freed())` (`just test`)
-- [x] **100.00% Line Coverage:** Every line and defensive error guard in `src/` verified via adversarial probes (`just coverage`)
+- [x] **100.00% Runtime Line Coverage:** Each runtime C translation unit passes `just coverage` and the standalone demo passes `just smoke`
 - [x] **Sanitizer Clean:** Zero issues detected under AddressSanitizer (ASan) and UndefinedBehaviorSanitizer (UBSan)
 - [x] **Code Quality & Linters:** Passes `clang-tidy`, Doxygen docstring checks, and all prek hooks (`just check`)
 

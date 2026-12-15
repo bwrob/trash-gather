@@ -47,16 +47,16 @@ ______
    - Stable 7-character hexadecimal hash: `hashlib.sha256(slug.encode()).hexdigest()[:7]`.
    - Descriptive lowercase slug: `d9c6780_learning_friendly_setup.md`, `f9c475f_heap_allocated_variable_length_tuple.md`.
    - **Order Decoupling**: Sequence order lives exclusively in `roadmap/README.md` and the root `README.md`. Writeup filenames and titles never hardcode milestone sequence numbers, making reordering and inserting friction-free.
-1. **Single Source of Truth (`roadmap/README.md`)**:
-   - `roadmap/README.md` is the authoritative single source of truth for the project roadmap.
-   - It defines the **single unified pedagogical Directed Acyclic Graph (DAG)** organized into sequential difficulty-calibrated tiers via a Mermaid diagram (`flowchart TD`).
+1. **Milestone metadata and roadmap index**:
+   - Each milestone file owns its status and prerequisite links.
+   - `roadmap/README.md` defines the display order and tier placement. Mirror milestone statuses and prerequisites in its index and Mermaid diagram.
    - Every milestone is cataloged with its title, persistent hash ID, status (`✅ Completed`, `⏳ In Progress`, `📋 Planned`), difficulty rating (`**Difficulty:** <1-5> / 5`), and technical focus.
 1. **Top-Level README Linkage**:
    - The top-level `README.md` does not duplicate the milestone list; it maintains a concise roadmap summary that links directly to `roadmap/README.md`.
 1. **Automation & Quality Tooling**:
    - **Scaffolding**: Run `just new-milestone <slug> "[Title]" [difficulty]` to automatically compute the deterministic 7-character sha256 hash ID and instantiate the template in `roadmap/<hash>_<slug>.md`.
    - **DAG Synchronization**: Run `just update-dag` to recompute transitively reduced Mermaid edges from milestone `**Prerequisites:**` lines.
-   - **Linting**: Run `just lint-roadmap` to validate hash integrity, metadata presence (including difficulty), 6-section schema compliance, link validity, and Mermaid DAG representation. This check runs automatically in `just lint` and `just check`.
+   - **Linting**: Run `just lint-roadmap` to verify schema, links, index statuses and prerequisites, and Mermaid classes and edges. This check runs in `just lint` and `just check`.
 
 ______
 

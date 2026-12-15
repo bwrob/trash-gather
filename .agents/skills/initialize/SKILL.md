@@ -15,7 +15,7 @@ ______
 
 ## Phase 1: DAG Audit & Branch Assurance
 
-1. Inspect `roadmap/<hash>_<slug>.md` and verify every prerequisite on its `**Prerequisites:**` line is `✅ Completed` in `roadmap/README.md`. **Halt and warn** if any prerequisite is incomplete.
+1. Open each milestone linked on the `**Prerequisites:**` line in `roadmap/<hash>_<slug>.md`. Verify that each linked file has `**Status:** Completed`. **Halt and warn** if any prerequisite is incomplete.
 1. Ensure branch `milestone/<hash>-<slug>` is checked out (`git switch milestone/<hash>-<slug>` or `git switch -c milestone/<hash>-<slug>`).
 
 ______
@@ -37,7 +37,7 @@ Present a concise, high-density briefing following [resources/briefing_template.
 1. **Byte-Offset Memory Diagram & Hardware Mechanics**: Field offsets, padding/alignment, cache lines, and allocation behavior.
 1. **Inductive Invariants**: Base ($\mathcal{I}_0$), inductive step ($\mathcal{I}_k \implies \mathcal{I}_{k+1}$), and failure rollback ($\mathcal{I}_{\text{rollback}}$).
 1. **Micro-Loop Plan**: Break multi-operation milestones into sequential `implement A -> test A -> green -> B` steps.
-1. **Before-Goal Readings**: Surface Section 6 references from the milestone file and query `search_literature` (MCP) / `just rag-search` for targeted textbook chapter/page ranges.
+1. **Before-Goal Readings**: Use the milestone's Section 6 references to locate relevant passages. Verify chapters and pages using the [literature lookup workflow](../../../resources/README.md#verify-citations-without-mcp).
 
 ### Mandatory Unconditional Stop
 

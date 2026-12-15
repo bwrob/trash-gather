@@ -20,7 +20,7 @@ ______
 1. **Never Touch `src/`**: As an AI agent, you write and maintain tests in `tests/` and benchmarks in `bench/`, but never edit runtime code in `src/`.
 1. **Enforce Zero Leaks**: Every test must conclude with `assert_true(boot_all_freed())` or `assert(boot_all_freed())` to ensure no heap blocks remain orphaned.
 1. **Atomic Micro-Loop Delivery**: When collaborating on multi-operation milestones (e.g. `append` $\\to$ `insert` $\\to$ `pop`), tests must be written and delivered incrementally in lockstep with the active micro-loop. Generate tests strictly targeting the currently implemented function $A$ rather than dumping tests for future functions $B$ or $C$.
-1. **Mandate 100.00% Line Coverage**: Adversarial testing is not complete until every file in `src/` achieves **100.00% line coverage** (`just coverage`). Every defensive guard, NULL check, allocation rollback, and error path must be actively stimulated and verified by a test in `tests/`. No uncovered lines are permitted.
+1. **Mandate 100.00% Line Coverage**: Require **100.00% line coverage** for each runtime C translation unit (`just coverage`). Exercise defensive guards, NULL checks, allocation rollbacks, and error paths in `tests/`.
 
 ______
 
@@ -37,7 +37,7 @@ ______
 `bootlib` provides an allocation failure injector: `boot_set_fail_alloc_after(N)`.
 
 - Use this to simulate heap exhaustion during VM initialization, stack frame expansion, or object constructors.
-- **Implementation Pattern**: Iterate through allocation thresholds and assert zero heap leaks upon failure (see runnable probe in [resources/test_template.c](./resources/test_template.c)).
+- **Implementation Pattern**: Use a fresh fixture for each threshold. Verify whether the injector fired, check the operation's return value and the surviving inputs' ownership, and compare live allocations before and after a failed operation. Release the inputs and check for leaks after resetting the injector.
 
 ### 3. Reference Counting & Cycles
 
@@ -67,13 +67,6 @@ Whenever code allocates or transforms a sequence of $N$ objects in a loop:
 
 ______
 
-## 📝 Adversarial Test Suite Template
+## 📝 Maintained Test Examples
 
-When creating a new test file in `tests/` (e.g. `tests/test_<module>.c`), use the external test skeleton:
-
-- **Template Path**: [resources/test_template.c](./resources/test_template.c)
-- **Included Scaffolding**:
-  - Standard µnit headers and Doxygen file metadata.
-  - Lifecycle reference count parity probes (`object_refcount_dec` followed by `assert(boot_all_freed())`).
-  - Allocation failure injection loop with `boot_set_fail_alloc_after()`.
-  - Munit test array registration (`MunitTest example_tests[]`).
+Use the current test files for µnit declarations and suite registration. In [`tests/test_tuple.c`](../../../tests/test_tuple.c), `test_tuple_add_refcount_lifecycle` checks child ownership and `test_tuple_add_component_failure_rollback` checks rollback after a child has already been produced. See [`tests/test_bootlib.c`](../../../tests/test_bootlib.c) for the fault injector API.

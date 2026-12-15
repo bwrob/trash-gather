@@ -51,7 +51,7 @@ flowchart TD
       m_509705c["Fallible Stack &<br/>Frame Alloc"]:::planned
       m_6c3a989["Boolean Singletons<br/>& Truthiness"]:::planned
       m_70b20d3["Small Integer<br/>Caching"]:::planned
-      m_d7b5feb["Dynamic Resizable<br/>List Mutations"]:::planned
+      m_d7b5feb["Dynamic Resizable<br/>List Mutations"]:::inProgress
       m_e67154d["Immutable ASCII<br/>String Object"]:::planned
     end
     subgraph T1_Threads ["Concurrency & Workers"]
@@ -271,6 +271,22 @@ ______
 
 ### Tier 1: Foundational Ergonomics & Singletons (Difficulty 1)
 
+1. **[Separate Garbage Collection from Virtual Machine Module](77a68dc_separate_gc_module.md)**
+
+   - **ID:** `77a68dc`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 1 / 5
+   - **Prerequisites:** [`393f420`](393f420_hybrid_gc_runtime.md)
+   - **Focus:** Move cyclic mark-and-sweep routines into a dedicated GC module.
+
+1. **[Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md)**
+
+   - **ID:** `509705c`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 1 / 5
+   - **Prerequisites:** [`fc1cc81`](fc1cc81_none_immortal_singleton.md)
+   - **Focus:** Exercise and propagate allocation failures in stack, object tracking, and frame operations.
+
 1. **[Python-Style Sequence Negative Indexing](b0c1d8b_python_sequence_negative_indexing.md)**
 
    - **ID:** `b0c1d8b`
@@ -298,7 +314,7 @@ ______
 1. **[Dynamic Resizable List Mutations](d7b5feb_dynamic_resizable_list.md)**
 
    - **ID:** `d7b5feb`
-   - **Status:** 📋 Planned
+   - **Status:** ⏳ In Progress
    - **Difficulty:** 1 / 5
    - **Prerequisites:** [`b81f9a7`](b81f9a7_polymorphic_sequence_length.md)
    - **Focus:** Transform `list_t` into a dynamically resizable sequence supporting `list_append()`, `list_insert()`, and `list_pop()` with amortized $O(1)$ geometric growth and `memmove` overlapping memory shifts.

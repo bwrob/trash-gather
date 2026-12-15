@@ -58,13 +58,12 @@ ______
 
 When synthesizing a lesson, grounding engineering concepts in canonical systems textbooks is strictly required:
 
-1. **Query Local Literature RAG**:
-   - Use the `search_literature` MCP tool or `just rag-search "<concept>"` to retrieve excerpts from the local corpus (`resources/` indexed in LanceDB `.rag_db/`). To filter by book on the CLI, run `just rag-search "<concept>" "<slug>"`.
-   - Use `get_book_toc("<slug>")` and `get_book_page("<slug>", <page>)` to inspect context and exact page numbers.
+1. **Find and verify passages**:
+   - Follow the [literature lookup workflow](../../../resources/README.md#verify-citations-without-mcp) to confirm each citation against MCP page tools or the tracked PDF or EPUB. Use the milestone's reading list as a starting point when the index is unavailable.
 2. **Discover Tracked Literature Dynamically**:
    - Query `list_literature_books` (MCP) or run `just rag-stats` to check indexing. Consult [`resources/references.bib`](../../../resources/references.bib) for bibliographic metadata.
 3. **Mandatory Citations in Section 6**:
-   - Every lesson must include relative markdown links pointing directly into `../resources/<filename>` with exact section titles and page numbers (e.g. `[Richard Jones et al. — *The Garbage Collection Handbook* (CRC Press, 2023)](../resources/jones_2023_garbage_collection_handbook.pdf): Chapter 2, §2.2, pp. 59–60`).
+   - Every lesson must link directly to the tracked edition in `../resources/` and identify the chapter and section. Include the page range for editions with stable pagination.
 
 ______
 
@@ -77,6 +76,6 @@ Before finalizing a lesson, verify that it meets these standards:
 - [ ] **Diagnostic Fidelity**: Quotes real sanitizer errors or test failures that guided the investigation.
 - [ ] **Explains the "Why"**: Compares architectural alternatives and explains the performance/safety trade-offs.
 - [ ] **Hardware Intuition**: Documents the underlying physical machine mechanics (cache lines, CPU word alignment, branch predictor, or virtual memory paging).
-- [ ] **Literature RAG Grounding**: Actively queries the local RAG store (`just rag-search` or `search_literature`) to anchor concepts to canonical literature. Section 6 contains verified links to `resources/` with exact chapters and page ranges.
+- [ ] **Literature grounding**: Section 6 contains verified links to `resources/` with exact chapters and page ranges where the edition has stable pagination.
 - [ ] **New External References**: If introducing a new textbook or paper not currently in `resources/references.bib`, fetch it via [`libgen-resource`](../libgen-resource/SKILL.md) (`just libgen-download "<Title>"`), verify `resources/references.bib`, and index it via `just rag-index`.
 - [ ] **Formatting**: Markdown is clean and formatted compliant with prek checks (`just check`).

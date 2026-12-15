@@ -227,7 +227,13 @@ Register a local server named `literature-rag` in your MCP client's configuratio
 
 Use the absolute path to your checkout so the client can start the server from any working directory. If the client launches processes with a restricted `PATH`, use the absolute path to `uv` as the executable. The client starts the process and discovers its tools over stdin and stdout.
 
-From the checkout, run `just rag-stats` to check the index and `just rag-index` if it is missing. Use `just rag-search "<query>"` for CLI search. The first dependency or embedding-model download may require network access.
+Semantic search requires a local index. Set it up from the checkout with `just rag-index` and check its contents with `just rag-stats`. The first dependency or embedding-model download may require network access.
+
+### Verify Citations Without MCP
+
+Use the milestone's reading list or [the bibliography](references.bib) to locate a tracked PDF or EPUB. Open the document and use its table of contents and text search to find the passage. For a PDF, check the page label printed in the book as well as the viewer's physical page number. Cite the section for EPUB editions without stable pagination.
+
+If the index is available, `just rag-search "<query>"` can suggest passages and `just rag-search "<query>" "<slug>"` narrows the search to one book. Verify the excerpt in the tracked document before citing it. With MCP, use `get_book_toc` and `get_book_page` for that check. If a location cannot be verified, leave its citation pending.
 
 ### Agent Tool Interfaces
 

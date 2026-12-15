@@ -8,8 +8,14 @@ preserving all prerequisite definitions in the milestone markdown files.
 import re
 import sys
 from collections import defaultdict
+from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Any
+
+
+def prerequisite_ids(line: str) -> list[str]:
+    """Extract prerequisite IDs from milestone links."""
+    return re.findall(r"\]\(([a-f0-9]{7})_[^)]+\.md\)", line)
 
 
 def load_milestones(roadmap_dir: Path) -> dict[str, dict[str, Any]]:
@@ -24,14 +30,11 @@ def load_milestones(roadmap_dir: Path) -> dict[str, dict[str, Any]]:
         diff_m = re.search(r"\*\*Difficulty:\*\*\s*(\d+)", content)
         diff = int(diff_m.group(1)) if diff_m else 1
         status_m = re.search(r"\*\*Status:\*\*\s*(.+)", content)
-        status = status_m.group(1).strip() if status_m else "Planned"
+        status = status_m.group(1).rstrip("\\ ").strip() if status_m else ""
         slug_m = re.match(r"([a-f0-9]{7})_(.+)\.md", fpath.name)
         slug = slug_m.group(2) if slug_m else fpath.stem
         prereq_match = re.search(r"\*\*Prerequisites:\*\*\s*(.+)", content)
-        prereq_ids: list[str] = []
-        if prereq_match:
-            prereqs = re.findall(r"\[([^\]]+)\]\(([a-f0-9]{7})_[^)]+\.md\)", prereq_match.group(1))
-            prereq_ids = [p[1] for p in prereqs]
+        prereq_ids = prerequisite_ids(prereq_match.group(1)) if prereq_match else []
 
         milestones[m_id] = {
             "id": m_id,
@@ -74,9 +77,14 @@ def compute_transitive_reduction(
     milestones: dict[str, dict[str, Any]],
 ) -> list[tuple[str, str]]:
     """Compute the transitive reduction of the DAG: remove (u -> v) if path u ~> v exists."""
+    graph: dict[str, list[str]] = {key: value["prereqs"] for key, value in milestones.items()}
+    unknown = {prereq for prereqs in graph.values() for prereq in prereqs} - graph.keys()
+    if unknown:
+        raise ValueError(f"Unknown prerequisites: {', '.join(sorted(unknown))}")
+    TopologicalSorter(graph).prepare()
+
     adj: dict[str, set[str]] = defaultdict(set)
-    for m_id, data in milestones.items():
-        prereqs: list[str] = data["prereqs"]
+    for m_id, prereqs in graph.items():
         for p in prereqs:
             adj[p].add(m_id)
 

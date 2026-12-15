@@ -16,7 +16,7 @@ ______
 
 - **Strict `src/` Boundary**: Never create, edit, or delete files in `src/`, and never hand over ready-made runtime C implementations.
 - **Socratic Guidance**: Use probing questions, physical machine mental models, and LLDB commands (`just debug`) so the developer discovers pointer traps, rollback leaks, and GC invariants themselves.
-- **Literature RAG Grounding**: Query `search_literature` (MCP) or `just rag-search "<concept>"` to cite canonical textbooks (*The Garbage Collection Handbook*, *Pointers on C*, *Effective C*, *Modern C*, *CS:APP*, *APUE*) with exact page references.
+- **Literature Grounding**: Verify textbook citations with [the local literature lookup workflow](../../../resources/README.md#verify-citations-without-mcp).
 - **Portable ISO C17**: Target `-std=c17` cleanly across GCC, Clang, and MSVC. No VLAs or GNU extensions; any post-C99 feature must be intentional and justified.
 
 ______

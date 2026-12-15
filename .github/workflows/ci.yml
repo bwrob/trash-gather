@@ -51,8 +51,8 @@ jobs:
       - name: Run Unit Tests
         run: just test
 
-      - name: Build Main Binary
-        run: just build
+      - name: Smoke Test Main Binary
+        run: just smoke
 
       - name: Verify Benchmark Build
         run: just bench-build

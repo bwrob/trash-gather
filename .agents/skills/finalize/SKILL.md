@@ -22,13 +22,13 @@ ______
 
 ## Pipeline Stages
 
-1. **Build (`just build`)**: Must compile cleanly with zero warnings/errors under ISO C17 with ASan/UBSan.
+1. **Build and Demo Smoke Test (`just smoke`)**: Build under ISO C17 with ASan/UBSan, run the demo, and verify its bootlib leak check.
 1. **Tests (`just test`)**: 100% pass rate, zero ASan/UBSan reports, and `boot_all_freed()` verified. Inspect `.failures/` on failure.
-1. **Coverage & Adversarial Audit (`just coverage`)**: Must hit **100.00% line coverage** across all `src/` files. Verify the invariants from [`adversarial-testing`](../adversarial-testing/SKILL.md) (NULL safety, pure `object_refcount_dec` lifecycle parity, cycle reclamation, `boot_set_fail_alloc_after` rollback sweeps, boundary cases).
+1. **Coverage & Adversarial Audit (`just coverage`)**: Require **100.00% line coverage** for each runtime C translation unit. Verify the invariants from [`adversarial-testing`](../adversarial-testing/SKILL.md) (NULL safety, pure `object_refcount_dec` lifecycle parity, cycle reclamation, `boot_set_fail_alloc_after` rollback sweeps, boundary cases).
 1. **Socratic Code Review**: Audit changes against [`c-expert`](../c-expert/SKILL.md) (API naming, pointer ownership, exhaustive switches, DRY/sizing, `const` correctness). Halt with Socratic feedback if runtime issues remain.
 1. **Lesson & Roadmap Sync**:
    - Create `lessons/NN_<slug>.md` and update `lessons/README.md` per [`lesson-extraction`](../lesson-extraction/SKILL.md).
-   - Mark `Completed` in `roadmap/<hash>_<slug>.md` and `✅ Completed` / `:::completed` in `roadmap/README.md`.
+   - Mark `Completed` in `roadmap/<hash>_<slug>.md`, then mirror it as `✅ Completed` / `:::completed` in `roadmap/README.md`.
    - Verify with `just lint-roadmap`.
 1. **Format, Static Analysis & Hooks**:
    - Run `just format-check`, `just lint`, `just bench-build`, and `just check` (`uv run prek run --all-files`). If formatting fails in `src/`, report the files for the developer to format.
@@ -38,6 +38,6 @@ ______
    - Check `gh pr view 2>/dev/null || gh pr list --head $(git branch --show-current)`.
    - If none exists, create a PR with `gh pr create` using [resources/pr_template.md](./resources/pr_template.md).
 1. **CI Monitoring & Stop**:
-   - Run `gh pr checks --watch` to confirm the GitHub Actions `Build, Test & Lint` workflow passes (`prek`, `clang-tidy`, `test`, `build`, `bench-build`, `coverage`).
+   - Run `gh pr checks --watch` to confirm the GitHub Actions `Build, Test & Lint` job passes (`prek`, `clang-tidy`, `test`, `smoke`, `bench-build`, `coverage`).
    - On failure, inspect `gh run view --log-failed` and halt.
    - **STOP** and ask the developer before merging.

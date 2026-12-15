@@ -5,8 +5,6 @@
 [[repos]]
     repo = "builtin"
     hooks = [
-        { id = "trailing-whitespace" },
-        { id = "end-of-file-fixer" },
         { id = "check-yaml" },
         { id = "check-toml" },
         { id = "check-added-large-files", exclude = "^resources/" },
@@ -16,16 +14,23 @@
     repo = "local"
 
     [[repos.hooks]]
+        id = "whitespace"
+        name = "check whitespace"
+        entry = "uv run python scripts/check_whitespace.py --"
+        language = "system"
+        types = ["text"]
+
+    [[repos.hooks]]
         id = "ruff-check"
         name = "ruff check"
-        entry = "uv run ruff check --fix"
+        entry = "uv run ruff check --no-fix"
         language = "system"
         types_or = ["python", "pyi"]
 
     [[repos.hooks]]
         id = "ruff-format"
         name = "ruff format"
-        entry = "uv run ruff format"
+        entry = "uv run ruff format --check"
         language = "system"
         types_or = ["python", "pyi"]
 
