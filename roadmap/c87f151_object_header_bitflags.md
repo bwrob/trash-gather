@@ -52,6 +52,7 @@ ______
    - Predict the offsets and array stride of `struct { bool a; uint64_t b; bool c; }` on your target. What changes if the two `bool` members are adjacent?
    - How does `flags &= ~MASK` work step-by-step in two's complement binary?
    - Why do production runtimes like CPython (`ob_flags`), Linux kernel (`page->flags`), and V8 rely heavily on header bitflags rather than `bool` members?
+   - **CPython Reality Check (PEP 683)**: Compare storing immortality as a header flag bit versus CPython's PEP 683 sentinel refcount (`just cpython-search "_Py_IMMORTAL_REFCNT" object`). Why does avoiding memory writes to `ob_refcnt` matter for copy-on-write fork pages and multi-core cache-line contention?
 1. **Failure Modes & Pitfalls**: Forgetting parentheses around bitwise operations due to operator precedence (e.g., `flags & MASK == 0` evaluates `==` before `&`); integer promotion of `uint16_t` causing signed comparison bugs; accidentally modifying adjacent bits with incorrect bitshift masks.
 
 ______

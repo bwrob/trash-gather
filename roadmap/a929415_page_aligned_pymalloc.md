@@ -28,6 +28,7 @@ ______
 
 1. **First prediction**: Two pointers have the same low address bits, but only one belongs to a pool. What evidence is needed before reading the guessed header address?
 1. **Follow-up case**: Two arenas bracket a system allocation in address order. Explain why checking the minimum and maximum arena addresses cannot identify the correct owner.
+1. **CPython Reality Check (`obmalloc.c`)**: Inspect CPython's 3-tier **Arena (256 KiB) $\to$ Pool (4 KiB) $\to$ Block** hierarchy and `address_in_range()` (`just cpython-search "address_in_range" obmalloc`). How does CPython safely confirm a pointer belongs to a PyMalloc arena before trusting `POOL_ADDR(p)`?
 
 ______
 

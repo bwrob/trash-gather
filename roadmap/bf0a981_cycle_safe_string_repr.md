@@ -23,11 +23,10 @@ ______
      ```text
      Integer:  "42"
      Float:    "3.14"
-     Complex:  "(1+2j)"
+     Bool:     "True"
      String:   "\"hello\""
      Tuple:    "(1, 2, 3)"
      List:     "[1, [2, 3], None]"
-     Cycle:    "<cycle_iterator at 0x...>"
      Cyclic:   "[1, 2, [...]]"
      ```
 
@@ -41,8 +40,9 @@ ______
 
 ## 3. Systems Concepts & Guiding Questions
 
-1. **Underlying Theory**: Graph cycle detection during depth-first traversal; dynamic string concatenation buffer strategies; Python's `repr()` implementation mechanics.
+1. **Underlying Theory**: 3-color DFS cycle detection (distinguishing an *active recursion stack* of gray nodes—which detects true cycles—from a *global visited set* of black nodes, which would falsely suppress shared non-cyclic DAG subtrees); dynamic string concatenation buffer strategies; Python's `repr()` implementation mechanics.
 1. **Socratic Inquiries**:
+   - Suppose `x = [1, 2]` and `y = [x, x]` (a shared DAG, not a cycle). What does a global visited set print for `y` versus an active recursion stack, and why is only the active stack correct for `repr()`?
    - What happens if a list contains itself (`list[0] = list`) and you attempt a naive recursive `printf`? Why does the C runtime crash with `SIGSEGV` (stack overflow)?
    - How does Python's `repr()` detect that a list or dictionary is currently being printed?
    - How can you implement a dynamic string buffer in C using `snprintf` and geometric doubling without buffer overflows?

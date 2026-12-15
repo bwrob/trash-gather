@@ -54,11 +54,12 @@ ______
 
 ## 3. Systems Concepts & Guiding Questions
 
-1. **Underlying Theory**: Open addressing vs separate chaining; primary clustering in linear probing; bitwise fast modulo using power-of-two capacities; garbage collection traversal of associative structures.
+1. **Underlying Theory**: Open addressing vs separate chaining; load factor $\alpha = n / m$ and primary clustering in linear probing (where expected unsuccessful probe length grows as $\frac{1}{2}(1 + \frac{1}{(1-\alpha)^2})$); bitwise fast modulo using power-of-two capacities; $O(1)$ average hashed lookup contrasted with $O(\log n)$ ordered lookup in [Balanced BST (AVL) Ordered Map](f2ecdd8_balanced_bst_avl_ordered_map.md); garbage collection traversal of associative structures.
 1. **Socratic Inquiries**:
    - Why does `hash & (capacity - 1)` only work as a modulo replacement when `capacity` is an exact power of two ($2^K$)?
    - Why must you check both hash equality AND `object_equal(key, entry_key)` before declaring a key match?
    - How does reference cycle detection behave when a dictionary contains a self-referential cycle?
+   - **CPython Reality Check**: Inspect `Objects/dictobject.c` (`just cpython-search "perturb" dictobject`). Why does CPython replace linear probing (`i + 1`) with pseudo-random perturbation probing (`j = (5*j + 1 + perturb) & mask; perturb >>= 5`) and SipHash randomization, and what clustering / collision-DoS failure modes do they prevent?
 1. **Failure Modes & Pitfalls**: Infinite loops during probe search if the table becomes completely full without resizing; failing to decref old values on key overwrite; forgetting to trace keys in GC marking.
 
 ______
@@ -70,7 +71,7 @@ ______
    - Add `DICT` to `object_kind_t` and `dict_t v_dict;` to `object_data_t` in `src/vm_objects/object.h`.
    - Implement `new_dict` in `src/vm_objects/object.c`.
    - Implement `dict_set` and `dict_get` in `src/vm_objects/object.c` using linear probe loop.
-   - Update `object_decref_children` and `object_free_payload` in `src/vm_objects/object.c` to decref and free all entries.
+   - Update `object_visit_children` and `object_free_payload` in `src/vm_objects/object.c` to visit/release all occupied key and value entries.
    - Update `trace_blacken_object` in `src/vm/vm.c` to mark both keys and values.
    - Add unit tests in `tests/test_dict.c`.
 1. **File Touchpoints**:

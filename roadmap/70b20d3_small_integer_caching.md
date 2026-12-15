@@ -35,7 +35,7 @@ ______
      ```
 
 1. **Core Systems Invariants**:
-   - Immortality invariant: Small integer objects are marked as immortal (`is_immortal = true`), ensuring neither immediate `dec_refcount()` nor `gc_sweep()` can ever free them during program execution.
+   - Immortality invariant: Small integer objects are allocated as immortal (`immortal_new()` with `OBJECT_IMMORTAL_REFCOUNT`), ensuring `object_is_immortal()` holds and neither `object_refcount_dec()` nor GC sweep can ever free them during program execution.
    - Immutability invariant: Integer payload values within the cache table are strictly read-only and must never be modified after VM boot.
    - Identity consistency invariant: For any two integer allocations `a` and `b` with identical values within `[-128, 127]`, `integer_new(val)` must always return the exact same memory address (`a == b`).
 1. **Architectural Trade-offs**: Static memory footprint (256 objects $\\approx$ 6-8 KB) vs heap allocation churn; because small integers dominate loops, sequence indexing, and arithmetic counters, pre-allocating them eliminates thousands of `malloc`/`free` calls per second.
@@ -49,6 +49,7 @@ ______
    - Why do Python expressions like `a = 100; b = 100; a is b` evaluate to `True`, while `a = 1000; b = 1000; a is b` evaluates to `False`?
    - How does refcount management behave when an immortal object is shared across dozens of containers without ever reaching zero?
    - If an immortal integer is placed inside a dead cyclic structure, how should the cycle collector handle it during the mark and sweep phases?
+   - **CPython Reality Check (PEP 683)**: Inspect CPython's immortal refcount handling (`just cpython-search "_Py_IsImmortal" object`). Why does PEP 683 encode immortality as a sentinel refcount value so `Py_INCREF`/`Py_DECREF` never write to the cache line of shared singletons like `None`, `True`, `False`, and small ints?
 1. **Failure Modes & Pitfalls**: Forgetting to check the immortal flag during `gc_sweep()`, causing double-free crashes; modifying an integer's value in-place, which silently corrupts all other variables in the runtime sharing that cached pointer.
 
 ______

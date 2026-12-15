@@ -48,7 +48,7 @@ ______
 
 ## 3. Systems Concepts & Guiding Questions
 
-1. **Underlying Theory**: Standard C buffered I/O streams (`<stdio.h>`); binary vs text file modes on different operating systems (`"wb"` vs `"rb"`); serialization formats (Python pickle, marshal); defensive deserialization against malformed input (AFL-style fuzzing vectors).
+1. **Underlying Theory**: Directed Acyclic Graph (DAG) traversal with 3-color DFS cycle rejection and visited-ID memoization (mapping each serialized pointer to a compact integer record ID so shared subgraphs are emitted once and referenced by ID); standard C buffered I/O streams (`<stdio.h>`); binary vs text file modes (`"wb"` vs `"rb"`); defensive deserialization against malformed input.
 1. **Socratic Inquiries**:
    - Why must you use mode `"wb"` and `"rb"` rather than `"w"` and `"r"` when working with binary data in C?
    - How can an attacker craft a malicious serialized file with an artificially huge length field (e.g. `count = 0xFFFFFFFF`) to cause an integer overflow or out-of-memory crash in `malloc`?

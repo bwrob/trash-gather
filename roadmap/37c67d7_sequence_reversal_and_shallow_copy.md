@@ -12,11 +12,11 @@ ______
 
 1. **Primary Goals**:
    1. Implement `bool list_reverse(object_t *list)` reversing the order of elements in a mutable list in-place using a two-pointer algorithm with zero additional heap allocations.
-   2. Implement `object_t *list_copy(object_t *list)` creating a new shallow copy of a list, allocating a new item buffer and incrementing the reference count (`object_incref`) of each contained element.
+   2. Implement `object_t *list_copy(object_t *list)` creating a new shallow copy of a list, allocating a new item buffer and incrementing the reference count (`object_refcount_inc`) of each contained element.
    3. Implement `object_t *tuple_copy(object_t *tuple)` supporting shallow copying for immutable tuples.
    4. Implement CPython's immutable tuple optimization: because tuples are strictly immutable, `tuple_copy(t)` increments the tuple's refcount and returns the existing tuple pointer rather than duplicating memory.
 2. **Scope Boundaries**:
-   1. Deep copying (recursive duplication of nested objects) is deferred to Milestone `dac4aea`.
+   1. Deep copying / cross-heap duplication of nested objects belongs to [Shared-Nothing VM Worker Pool & Cross-VM Marshaling](c217b6d_shared_nothing_vm_worker_pool.md).
    2. In-place sorting (`list_sort`) is deferred to Milestone `3f1132d`.
 
 ______
@@ -60,9 +60,9 @@ ______
 
 2. **Core Systems Invariants**:
    1. **Refcount Invariance on Reversal**: In-place reversal rearranges existing pointers within the list's storage array without altering the set of referenced objects. No element reference counts are modified.
-   2. **Reference Propagation on Copy**: Every element pointer written into a newly allocated list copy must have its refcount incremented via `object_incref`.
-   3. **Rollback on Allocation Failure**: If allocation fails during `list_copy`, any partially copied element references must be rolled back via `object_decref` before releasing memory and returning NULL.
-   4. **Immutable Identity Invariant**: Calling `tuple_copy(tuple)` must return the exact same pointer `tuple` with `object_incref(tuple)` applied, preserving memory efficiency.
+   2. **Reference Propagation on Copy**: Every element pointer written into a newly allocated list copy must have its refcount incremented via `object_refcount_inc`.
+   3. **Rollback on Allocation Failure**: If allocation fails during `list_copy`, any partially copied element references must be rolled back via `object_refcount_dec` before releasing memory and returning NULL.
+   4. **Immutable Identity Invariant**: Calling `tuple_copy(tuple)` must return the exact same pointer `tuple` with `object_refcount_inc(tuple)` applied, preserving memory efficiency.
 
 3. **Architectural Trade-offs**:
    1. In-place reversal operates in $O(1)$ auxiliary space and $O(N)$ time, but cannot be applied to immutable tuples. Reversing a tuple requires allocating a new tuple.
@@ -76,13 +76,13 @@ ______
    2. Shallow copy vs deep copy in garbage-collected and reference-counted runtimes.
    3. Immutable object reuse optimizations in production virtual machines.
 2. **Socratic Inquiries**:
-   1. Why does `list_reverse` require zero calls to `object_incref` or `object_decref`?
+   1. Why does `list_reverse` require zero calls to `object_refcount_inc` or `object_refcount_dec`?
    2. In Python, why does `tuple(t)` or `copy.copy(t)` on a tuple return `t` itself, whereas `list(l)` always allocates a fresh list?
    3. If `list_copy` allocates a new list of 5 elements, successfully copies 3, and then encounters an out-of-memory condition, what steps must occur to avoid memory leaks?
    4. How many pointer swaps are executed when reversing a list of length $N$? What happens when $N$ is odd versus even?
 3. **Failure Modes & Pitfalls**:
    1. Off-by-one errors causing the middle element to be mishandled or skipped.
-   2. Forgetting to `object_incref` copied elements, resulting in a double-free or use-after-free when either list is destroyed.
+   2. Forgetting to `object_refcount_inc` copied elements, resulting in a double-free or use-after-free when either list is destroyed.
    3. Dereferencing NULL pointers when passed uninitialized sequences.
 
 ______

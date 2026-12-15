@@ -28,34 +28,20 @@ ______
 ## 2. Architectural Design & Invariants
 
 1. **Memory Layout & Pointer Graph**:
-   - Object kind discriminator in `object_kind_t`:
-
-     ```c
-     typedef enum {
-       OBJ_INT,
-       OBJ_FLOAT,
-       OBJ_STRING,
-       OBJ_LIST,
-       OBJ_TUPLE,
-       OBJ_NONE,
-       OBJ_BOOLEAN,
-     } object_kind_t;
-     ```
-
-   - Singleton storage anchored directly in `vm_t`:
+   - Extend `object_kind_t` in [object.h](../src/vm_objects/object.h) with a boolean discriminator and anchor two immortal instances (`True` and `False`, created via `immortal_new()` with `OBJECT_IMMORTAL_REFCOUNT`) in `vm_t->immortals` alongside `none`:
 
      ```text
      +-------------------------------------------------------+
-     |                         vm_t                          |
+     |                    vm_t.immortals                     |
      |  +----------------+  +----------------+  +---------+  |
-     |  |  none_object   |  |  true_object   |  |false_obj|  |
+     |  |      none      |  |    true_obj    |  |false_obj|  |
      +--+-------+--------+--+-------+--------+--+----+----+--+
                 |                   |                |
                 v                   v                v
          +--------------+    +--------------+  +--------------+
          | kind: NONE   |    | kind: BOOL   |  | kind: BOOL   |
-         | immortal: 1  |    | value: true  |  | value: false |
-         | refcount: SAT|    | immortal: 1  |  | immortal: 1  |
+         | rc: SIZE_MAX |    | value: true  |  | value: false |
+         |              |    | rc: SIZE_MAX |  | rc: SIZE_MAX |
          +--------------+    +--------------+  +--------------+
      ```
 
@@ -102,10 +88,10 @@ ______
 1. **Socratic Inquiries**:
    - In Python, why does `all([])` evaluate to `True` while `any([])` evaluates to `False`?
    - If `all()` is passed a 1,000,000-element list whose first element is `0`, how many memory dereferences must occur under strict short-circuiting? What happens if short-circuiting is omitted?
-   - If an immortal object's reference count is decremented to zero by untrusted code, what memory bug occurs if immortality is not enforced in `object_decref()`?
+   - If an immortal object's reference count is decremented to zero by untrusted code, what memory bug occurs if immortality is not enforced in `object_refcount_dec()`?
    - Why must `object_to_bool()` return an immortal singleton rather than allocating a new boolean object on the heap?
 1. **Failure Modes & Pitfalls**:
-   - Allowing `object_decref()` to free boolean singletons, resulting in dangling pointers in the `vm_t` header.
+   - Allowing `object_refcount_dec()` to free boolean singletons, resulting in dangling pointers in the `vm_t` header.
    - Sweep phase of mark-and-sweep cycle collector reclaiming singletons if they are not added to the root set or marked immortal.
    - Failing to short-circuit in `object_all()` / `object_any()`, causing unnecessary CPU latency or reading through corrupted trailing elements.
    - Misclassifying an empty sequence or empty string as truthy because the pointer itself is non-NULL.
@@ -119,7 +105,7 @@ ______
    - Add boolean value field to `object_t` union payload: `bool bool_value;`.
    - Add `true_object` and `false_object` pointers to `vm_t` in `src/vm/vm.h`.
    - Allocate and initialize both singletons in `vm_new()` (`src/vm/vm.c`).
-   - Update `object_decref()` (`src/vm_objects/object.c`) and sweep collection (`src/gc.c`) to respect singleton immortality.
+   - Update `object_refcount_dec()` (`src/vm_objects/object.c`) and sweep collection (`src/gc.c`) to respect singleton immortality.
    - Implement `bool object_is_truthy(const object_t *obj)` in `src/vm_objects/object.c`.
    - Implement `object_t *object_to_bool(vm_t *vm, const object_t *obj)` in `src/vm_objects/object.c`.
    - Implement `bool object_all(const object_t *iterable)` and `bool object_any(const object_t *iterable)` in `src/vm_objects/object.c`.
@@ -138,7 +124,7 @@ ______
 
 1. **Unit & Adversarial Tests**:
    - Pointer identity validation: verify that repeated queries for `True` and `False` return identical memory addresses (`new_bool(vm, true) == vm_get_true(vm)`).
-   - Decref stress test: call `object_decref()` 10,000 times on `True` and `False` and verify neither pointer is corrupted or freed.
+   - Decref stress test: call `object_refcount_dec()` 10,000 times on `True` and `False` and verify neither pointer is corrupted or freed.
    - GC collection immunity: trigger full garbage collection cycles and verify boolean singletons survive intact.
    - Comprehensive truthiness coverage: verify truthiness evaluation across all runtime kinds (`NULL`, `None`, `True`, `False`, integers, empty/non-empty strings, empty/non-empty lists, empty/non-empty tuples).
    - Short-circuit verification: test `object_all()` on `[0, panic_ptr]` and verify execution stops at `0` without dereferencing `panic_ptr`.

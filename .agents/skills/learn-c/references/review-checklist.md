@@ -15,14 +15,17 @@ When reviewing code written by the human developer:
 
 ### Socratic Review Question Templates
 
-| Defect Class                | Socratic Question Pattern                                                                                                                                             |
-| :-------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unchecked Allocation**    | *"If `malloc()` returns `NULL` on line X, what will happen when line Y attempts to dereference that pointer?"*                                                        |
-| **Partial Rollback Leak**   | *"If the secondary allocation on line X fails, what happens to the memory allocated on line W? Where is it freed?"*                                                   |
-| **Uninitialized Reference** | *"What initial values do `items[0..size-1]` contain immediately after allocation? What happens if the GC traces this object before values are assigned?"*             |
-| **Size Sizing Math**        | *"Under C17, does `sizeof(tuple_t)` include the flexible array member? What does `malloc(sizeof(tuple_t) + N * sizeof(ptr))` allocate when $N=0$ vs $N=1$?"*          |
-| **Refcount Symmetry**       | *"When `tuple_set()` replaces an existing element at index $I$, does it adjust the refcount of the incoming object? What happens to the refcount of the old object?"* |
-| **Tracing Completeness**    | *"Does `trace_blacken_object()` account for the new object variant? What happens if a cycle is formed through this new type?"*                                        |
+| Defect Class                 | Socratic Question Pattern                                                                                                                                                                  |
+| :--------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Unchecked Allocation**     | *"If `malloc()` returns `NULL` on line X, what will happen when line Y attempts to dereference that pointer?"*                                                                             |
+| **Partial Rollback Leak**    | *"If the secondary allocation on line X fails, what happens to the memory allocated on line W? Where is it freed?"*                                                                        |
+| **Uninitialized Reference**  | *"What initial values do `items[0..size-1]` contain immediately after allocation? What happens if the GC traces this object before values are assigned?"*                                  |
+| **Size Sizing Math**         | *"Under C17, does `sizeof(tuple_t)` include the flexible array member? What does `malloc(sizeof(tuple_t) + N * sizeof(ptr))` allocate when $N=0$ vs $N=1$?"*                               |
+| **Refcount Symmetry**        | *"When `tuple_set()` replaces an existing element at index $I$, does it adjust the refcount of the incoming object? What happens to the refcount of the old object?"*                      |
+| **Tracing Completeness**     | *"Does `trace_blacken_object()` account for the new object variant? What happens if a cycle is formed through this new type?"*                                                             |
+| **Algorithmic Invariant**    | *"What loop or structural invariant holds at each step (e.g., `[lo, hi)`, heap order, AVL balance, `on_stack`), and which edge case could break termination?"*                             |
+| **Index & Complexity Bound** | *"What happens to your index math or runtime on a degenerate input (empty, all-equal, sorted, cyclic, or near `SIZE_MAX`)? Does it preserve the target complexity?"*                       |
+| **CPython Reality Check**    | *"CPython solves this differently (`just cpython-search ...`). Which constraint—memory slack, comparison cost, cache misses, or DoS safety—drove its departure from the textbook design?"* |
 
 ______
 
@@ -35,7 +38,8 @@ Every C systems review must systematically verify the following 5 phases:
 - [ ] Is ownership clearly defined for every pointer returned by or passed to a function (borrowed vs. owned)?
 - [ ] If returning a borrowed pointer, is its lifetime tied to a rooted or alive parent object?
 - [ ] Are reference count increments and decrements strictly balanced across all execution paths?
-- [ ] **Inductive Invariant Preservation**: Does the operation preserve invariant $\mathcal{I}_k \implies \mathcal{I}_{k+1}$ (valid refcount parity, zero dangling pointers)?
+- [ ] **Inductive Invariant Preservation**: Does the operation preserve invariant $\mathcal{I}_k \implies \mathcal{I}_{k+1}$ (valid refcount parity, zero dangling pointers, and data-structure invariants such as ordering, balance, wrap-around, or visited-set separation)?
+- [ ] **Complexity & Termination**: Do loops and traversals strictly progress toward termination with overflow-safe index arithmetic and meet the documented time/space complexity contract?
 
 ### Phase 2: Allocation Sizing & Failure Recovery
 
@@ -64,3 +68,4 @@ Every C systems review must systematically verify the following 5 phases:
 - [ ] Are memory leaks verified to be zero via interceptors (`assert(boot_all_freed())`)?
 - [ ] Does `clang-tidy` report zero warnings or lints?
 - [ ] Are Doxygen function docstrings complete (`@brief`, `@param`, `@return`)?
+- [ ] If the milestone mirrors a CPython structure or algorithm, has the post-green review contrasted the textbook implementation with CPython (`just cpython-search` / `just cpython-view`)?
