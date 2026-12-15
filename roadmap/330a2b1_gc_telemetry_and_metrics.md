@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 2 / 5\
 **Focus:** Instrument the VM with a telemetry stats structure (`gc_stats_t`), tracking total allocations, freed bytes, sweep counts, and live object counts for runtime observability.\
-**Prerequisites:** [Hybrid Reference Counting & Cycle Collection Runtime](393f420_hybrid_gc_runtime.md)
+**Prerequisites:** [Separate Garbage Collection from Virtual Machine Module](77a68dc_separate_gc_module.md)
 
 ______
 
@@ -17,26 +17,9 @@ ______
 
 ## 2. Architectural Design & Invariants
 
-1. **Memory Layout & Pointer Graph**:
-   - Telemetry struct integrated into `vm_t`:
-
-     ```c
-     typedef struct {
-       size_t total_allocations;
-       size_t total_deallocations;
-       size_t total_gc_runs;
-       size_t total_objects_swept;
-       size_t current_live_objects;
-       size_t peak_live_objects;
-       size_t bytes_allocated;
-       size_t bytes_freed;
-     } gc_stats_t;
-
-     struct VM {
-       ...
-       gc_stats_t stats;
-     };
-     ```
+1. **Established constraints & design choices**:
+   1. Attach a telemetry record (`gc_stats_t`) to the VM/GC subsystem (`src/vm/vm.h` or `src/vm/gc.h`) without exposing mutable global state outside the VM instance.
+   1. Decide which counters belong in `gc_stats_t` to observe both immediate reference-counted frees and cyclic GC sweeps: lifetime object allocations and deallocations, live and peak object watermarks, GC run and swept-object totals, and tracked payload bytes allocated/freed.
 
 1. **Core Systems Invariants**:
    - Conservation invariant: At any time, $\\text{current_live_objects} == \\text{total_allocations} - \\text{total_deallocations}$.

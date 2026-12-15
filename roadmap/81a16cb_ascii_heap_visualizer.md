@@ -4,14 +4,14 @@
 **Status:** Planned\
 **Difficulty:** 2 / 5\
 **Focus:** Build an ASCII pointer graph visualizer that renders live root frames, object topologies, reachable structures, and unreachable cyclic islands in the terminal.\
-**Prerequisites:** [Garbage Collector Telemetry & Allocation Statistics](330a2b1_gc_telemetry_and_metrics.md)
+**Prerequisites:** [Garbage Collector Telemetry & Allocation Statistics](330a2b1_gc_telemetry_and_metrics.md), [Dynamic String Builder & Safe Formatting](4911b8b_dynamic_string_builder.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**: Implement a non-intrusive heap visualizer module (`src/inspector.c`) that traverses root frames and uncollected heap objects to render hierarchical ASCII trees, box-and-pointer diagrams, and cyclic reference markers directly to terminal output or via the REPL.
-1. **Scope Boundaries**: Graphical web UIs or GUI desktop windows are intentionally out of scope; keep the base renderer ASCII so the output is portable and easy to assert in tests.
+1. **Scope Boundaries**: Graphical web UIs or GUI desktop windows are intentionally out of scope; keep the base renderer ASCII so the output is portable and easy to assert in tests. Shortest root-to-object path queries belong to [Heap Retaining Paths via BFS](aeb3e7f_heap_retaining_paths_bfs.md), and exact SCC cycle partitioning belongs to [Heap Cycle Analysis via Tarjan's SCC](079a551_heap_cycle_analysis_tarjan_scc.md).
 
 ______
 
@@ -44,7 +44,7 @@ ______
 
 ## 3. Systems Concepts & Guiding Questions
 
-1. **Underlying Theory**: Graph traversal (Depth-First Search vs Breadth-First Search); cycle detection and suppression; mental model reinforcement for automatic memory management; structural representation of memory graphs.
+1. **Underlying Theory**: Graph traversal (Depth-First Search vs. Breadth-First Search), DFS edge classification (tree edges, back edges indicating cycles, and cross/forward edges indicating shared DAG nodes), explicit-stack iterative DFS vs. recursion depth bounds, and structural representation of memory graphs.
 1. **Socratic Inquiries**:
    - How does visualizing unreachable cyclic islands before and after a GC sweep reinforce the difference between reference counting and tracing collectors?
    - If a visualizer marks objects to prevent cycles, how does it avoid conflicting with the garbage collector's own mark phase?

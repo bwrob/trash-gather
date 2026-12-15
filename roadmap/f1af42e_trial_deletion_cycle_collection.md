@@ -4,13 +4,13 @@
 **Status:** Planned\
 **Difficulty:** 5 / 5\
 **Focus:** Compare synchronous trial deletion with full tracing on the same reference-counted heap graphs.\
-**Prerequisites:** [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md), [Garbage Collector Telemetry & Allocation Statistics](330a2b1_gc_telemetry_and_metrics.md)
+**Prerequisites:** [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md), [Container-Only Intrusive GC Tracking & Tuple Untracking](b6b4d14_container_only_intrusive_gc_tracking.md), [Heap Cycle Analysis via Tarjan's SCC](079a551_heap_cycle_analysis_tarjan_scc.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
-1. Add an experimental synchronous pass that reasons about external references to a candidate subgraph. Start with a small, explicit candidate set and compare its result against full tracing on equivalent fixtures.
+1. Add an experimental synchronous pass over tracked containers that reasons about external references (`gc_refs`) to a candidate subgraph. Start with a small, explicit candidate set and compare its dead-cycle decision against both full root tracing and the exact SCC decomposition from [Heap Cycle Analysis via Tarjan's SCC](079a551_heap_cycle_analysis_tarjan_scc.md).
 1. Evaluate adoption after comparing correctness and cost. Concurrent collection and automatic candidate selection are outside the first exercise.
 
 ______

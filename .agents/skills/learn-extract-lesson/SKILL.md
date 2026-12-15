@@ -29,7 +29,7 @@ ______
 
 A lesson must **not** read like an ephemeral commit message or a blow-by-blow narrative of line edits. Instead:
 
-- **Focus on Universal Principles**: Frame every problem around transferable computer science concepts, systems programming patterns, memory management trade-offs, and compiler/OS invariants.
+- **Focus on Universal Principles**: Frame every problem around transferable computer science concepts, data-structure and algorithmic invariants (time/space bounds, amortized vs. worst-case trade-offs, loop invariants), systems programming patterns, memory management trade-offs, and compiler/OS invariants.
 - **Audience**: Write the lesson so that a systems engineer building an allocator, VM, or garbage collector in C, Rust, or Zig would find immediate, durable value in reading it.
 - **Mental Models**: Clearly state the broken invariant and the architectural mental model that resolved it. Anchor principles with concrete examples without getting lost in trivialities.
 
@@ -78,7 +78,7 @@ Before finalizing a lesson, verify that it meets these standards:
 - [ ] **Transferable, Not Localized**: Focuses on durable systems engineering principles (e.g., decoupling payload release from reference clearing, POSIX Darwin namespace collisions, unsigned loop underflow) rather than superficial code changes.
 - [ ] **Defines the Invariants**: Clearly identifies what invariants broke and what invariants restored correctness.
 - [ ] **Diagnostic Fidelity**: Quotes real sanitizer errors or test failures that guided the investigation.
-- [ ] **Explains the "Why"**: Compares architectural alternatives and explains the performance/safety trade-offs.
+- [ ] **Explains the "Why"**: Compares architectural alternatives and explains the performance/safety trade-offs. When a CPython counterpart exists, contrasts the textbook/runtime implementation against CPython's production design (verified via `just cpython-search` / `just cpython-view`).
 - [ ] **Relevant machine model**: Explains the state transition or machine behavior that mattered. Label the target for measured layouts, and distinguish observed effects from assumptions.
 - [ ] **Literature grounding**: Section 6 contains verified links to `resources/` with exact chapters and page ranges where the edition has stable pagination.
 - [ ] **New External References**: If introducing a new textbook or paper not currently in `resources/references.bib`, fetch it via [`research-libgen`](../research-libgen/SKILL.md) (`just libgen-download "<Title>"`), verify `resources/references.bib`, and index it via `just rag-index`.

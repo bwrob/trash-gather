@@ -4,13 +4,13 @@
 **Status:** Planned\
 **Difficulty:** 4 / 5\
 **Focus:** Translate a small expression language to verified bytecode and compare its behavior with hand-authored chunks.\
-**Prerequisites:** [Bytecode Verification](0cd42f8_bytecode_verification.md)
+**Prerequisites:** [Bytecode Verification](0cd42f8_bytecode_verification.md), [String Interning & Pointer-Identity Fast Path](0d95a72_string_interning_identity_pool.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
-1. Compile integer literals, addition, parentheses, and a conditional expression with two alternatives. Give the input syntax and precedence explicit rules.
+1. Compile integer and string/identifier literals (deduplicating identifiers/constants through the VM's string interning pool), addition, parentheses, and a conditional expression with two alternatives. Give the input syntax and precedence explicit rules.
 1. Use the existing instruction set and verifier. Functions, source-level locals, loops, and interactive integration can wait.
 
 ______

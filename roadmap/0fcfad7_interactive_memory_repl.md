@@ -4,14 +4,14 @@
 **Status:** Planned\
 **Difficulty:** 4 / 5\
 **Focus:** Build a small interactive heap lab for exploring frames, references, and the baseline collector using scripted commands.\
-**Prerequisites:** [Cycle-Safe String Representation & Object Printing](bf0a981_cycle_safe_string_repr.md), [ASCII Heap Visualizer](81a16cb_ascii_heap_visualizer.md), [Dictionary Tombstone Deletion & Dynamic Rehashing](e883213_dict_tombstone_deletion_and_rehashing.md), [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md)
+**Prerequisites:** [Cycle-Safe String Representation & Object Printing](bf0a981_cycle_safe_string_repr.md), [ASCII Heap Visualizer](81a16cb_ascii_heap_visualizer.md), [Heap Retaining Paths via BFS](aeb3e7f_heap_retaining_paths_bfs.md), [Prefix Trie for Symbols & Command Lookup](6bbf06c_prefix_trie_symbol_lookup.md), [Dictionary Tombstone Deletion & Dynamic Rehashing](e883213_dict_tombstone_deletion_and_rehashing.md), [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
 1. Add an interactive mode to the sandbox for naming values, changing references, pushing and popping frames, triggering collection, and inspecting the live graph.
-1. Reuse cycle-safe display, the heap visualizer, and the dictionary for bindings. Keep the existing deterministic `just smoke` path available for CI. Full expression evaluation and specialized runtime controls are outside the first interactive exercise.
+1. Reuse cycle-safe display, the heap visualizer, BFS retaining-path queries (`why <name>`), the prefix trie for command dispatch/completion, and the dictionary for bindings. Keep the existing deterministic `just smoke` path available for CI. Full expression evaluation and specialized runtime controls are outside the first interactive exercise.
 
 ______
 

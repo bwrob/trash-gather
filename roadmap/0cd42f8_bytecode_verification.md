@@ -25,6 +25,7 @@ ______
 
 ## 3. Systems Concepts & Guiding Questions
 
+1. **Underlying DSA Theory**: Control-Flow Graph (CFG) reachability and worklist-driven fixed-point traversal in $O(V + E)$ time—modeling each instruction offset as a vertex, fallthrough/branch targets as directed edges, and stack height as a dataflow state that must agree at every join point and loop back-edge.
 1. **First prediction**: One branch arrives at a common instruction with zero operands and the other arrives with one. Can either path alone establish that the shared instruction is safe?
 1. **Follow-up case**: A back edge lands on a byte that is inside an instruction's operand. Why is being inside the chunk insufficient?
 

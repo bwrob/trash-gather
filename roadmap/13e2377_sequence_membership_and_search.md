@@ -16,8 +16,9 @@ ______
    3. Implement `size_t seq_count(object_t *seq, object_t *target)` returning the total number of occurrences of `target` in the sequence.
    4. Establish an identity-first comparison fast path: checking instant pointer equality (`elem == target`) before invoking the existing `object_equal` contract. Use equality on elements and a forward scan; signed indexing is unnecessary for this exercise.
 2. **Scope Boundaries**:
-   1. Substring searching within string buffers is deferred to string-specific milestones.
-   2. Associative key lookup belongs to the [single-array dictionary](5895af9_hash_maps_and_dictionaries.md).
+   1. Substring searching within string buffers belongs to [Substring Search (Naive & KMP)](b426ce6_substring_search_kmp.md).
+   2. $O(\log n)$ search on sorted sequences belongs to [Binary Search & Bisection](d459a26_binary_search_and_bisection.md).
+   3. Associative $O(1)$ key lookup belongs to the [single-array dictionary](5895af9_hash_maps_and_dictionaries.md).
 
 ______
 

@@ -54,4 +54,4 @@ ______
 ## 6. Recommended Reading & External References
 
 1. **Before implementation**: [Python dictionary semantics](https://docs.python.org/3/library/stdtypes.html#mapping-types-dict) describes the visible ordering, replacement, and reinsertion behavior to preserve.
-1. **After the first design sketch**: [CPython `dictobject.c`](https://github.com/python/cpython/blob/main/Objects/dictobject.c) describes the sparse `dk_indices`, dense `dk_entries`, and the distinction between combined and key-sharing split tables. Compare its layout decisions with your sketch.
+1. **After the first design sketch**: [CPython `dictobject.c`](https://github.com/python/cpython/blob/main/Objects/dictobject.c) describes the sparse `dk_indices`, dense `dk_entries`, variable-width index arrays (`int8_t`/`int16_t`/`int32_t`/`int64_t`), perturbation probing, and key-sharing split tables (inspect locally with `just cpython-search "dk_indices" dictobject`). Compare its layout decisions with your sketch.

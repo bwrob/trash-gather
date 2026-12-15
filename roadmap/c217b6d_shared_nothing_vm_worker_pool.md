@@ -1,131 +1,81 @@
-# Milestone: Shared-Nothing VM Worker Pool
+# Milestone: Shared-Nothing VM Worker Pool & Cross-VM Marshaling
 
 **ID:** `c217b6d`\
 **Status:** Planned\
-**Difficulty:** 3 / 5\
-**Focus:** Build a persistent worker thread pool (`vm_pool_t`) where each worker thread maintains a dedicated, isolated VM instance, dispatching tasks through a thread-safe queue and collecting garbage locally.\
-**Prerequisites:** [Thread-Safe Task Queue (Mutex & Condvar)](714027a_thread_safe_task_queue.md)
+**Difficulty:** 4 / 5\
+**Focus:** Build a persistent shared-nothing VM worker pool (`vm_pool_t`) where each worker thread owns an isolated `vm_t` and local GC, exchanging task inputs and future results exclusively via deep-copied marshaled byte buffers to eliminate cross-heap pointer aliasing.\
+**Prerequisites:** [Thread-Safe Task Queue (Mutex & Condvar)](714027a_thread_safe_task_queue.md), [Binary Heap Graph Serialization](402c62c_binary_heap_serialization.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**:
-   1. Implement a persistent multi-threaded worker pool (`vm_pool_t`) in `src/vm_pool.h` and `src/vm_pool.c` that instantiates $N$ worker threads during pool initialization (`vm_pool_new`).
-   2. Configure each worker thread to initialize its own dedicated `vm_t` once on thread boot and retain it across tasks, amortizing VM initialization costs over thousands of tasks.
-   3. Provide a task submission interface (`vm_pool_submit`) pushing jobs to an internal `task_queue_t`.
-   4. Establish an independent GC cadence per worker: each thread runs mark-and-sweep cycle collection locally between task executions without stalling sibling workers.
-   5. Implement a robust shutdown and cleanup sequence (`vm_pool_shutdown`, `vm_pool_free`) that flushes remaining queue tasks, signals workers, joins all threads, destroys all worker VMs, and verifies zero memory leaks.
-2. **Scope Boundaries**: This milestone uses the worker backend introduced earlier. Keep the runtime core independent of that backend.
-   1. Dynamic object marshaling across worker heaps is deferred to Milestone `dac4aea`. Tasks operate on plain C scalar or pointer payloads.
-   2. Dynamic worker auto-scaling and thread affinity pinning are out of scope.
+   1. Implement a persistent worker pool (`vm_pool_t`) spawning $N$ threads that each initialize a dedicated, thread-local `vm_t` once on startup, pull tasks from `task_queue_t`, run local GC between tasks, and tear down their VM cleanly on shutdown.
+   1. Reuse the acyclic serialization rules from [Binary Heap Graph Serialization](402c62c_binary_heap_serialization.md) in memory (`marshal` / `unmarshal`) so values cross thread boundaries strictly as heap-independent byte buffers—never as raw `object_t *` pointers.
+   1. Implement a synchronized single-assignment result channel (`future_t`) allowing a caller to submit work (`vm_pool_submit`) and block until the worker resolves the marshaled result (or error) and reconstructs it inside the caller's VM.
+1. **Scope Boundaries**:
+   1. Keep OS threading primitives behind the platform boundary established in [Isolated Worker Thread & Thread-Local VM](99d514b_isolated_worker_thread.md).
+   1. Reject cyclic object graphs during cross-VM marshaling (matching the acyclic DAG serialization contract), and keep shared-memory lock-free objects out of scope.
 
 ______
 
 ## 2. Architectural Design & Invariants
 
-1. **Memory Layout & Pointer Graph**:
-
-   ```text
-   vm_pool_t
-   ┌────────────────────────────────────────────────────────────┐
-   │ size_t num_workers                                         │
-   │ pthread_t *threads                                         │
-   │ task_queue_t *queue                                        │
-   │ _Atomic bool is_running                                    │
-   └───────────────┬────────────────────────────────────────────┘
-                   │
-                   ▼
-     ┌──────────────────────────────────────────────────────────┐
-     │ Shared task_queue_t (Mutex + Condition Variables)         │
-     └───────┬──────────────────────┬────────────────────┬──────┘
-             │                      │                    │
-             ▼                      ▼                    ▼
-      Worker Thread 0        Worker Thread 1      Worker Thread N-1
-     ┌─────────────────┐    ┌─────────────────┐  ┌─────────────────┐
-     │ _Thread_local VM│    │ _Thread_local VM│  │ _Thread_local VM│
-     │  vm_new() once  │    │  vm_new() once  │  │  vm_new() once  │
-     │  Local GC       │    │  Local GC       │  │  Local GC       │
-     └─────────────────┘    └─────────────────┘  └─────────────────┘
-   ```
-
-   `vm_pool_t` definition:
-
-   ```c
-   typedef void (*vm_task_fn_t)(void *arg);
-
-   typedef struct VirtualMachinePool {
-       size_t num_workers;
-       pthread_t *worker_threads;
-       task_queue_t *queue;
-       _Atomic bool is_running;
-   } vm_pool_t;
-   ```
-
-2. **Core Systems Invariants**:
-   1. **Persistent Local VM Invariant**: A worker thread invokes `vm_new()` exactly once upon thread startup and `vm_free()` exactly once upon thread exit, preserving thread-local heap isolation across all task executions.
-   2. **Zero-Contention Computation Invariant**: Mutex contention is strictly confined to pulling tasks from `task_queue_t`. All object allocation, frame tracking, and GC cycles occur with zero lock acquisition.
-   3. **Sequential Join Invariant**: `vm_pool_shutdown()` must first close the queue, then sequentially join every worker thread via `pthread_join()`, guaranteeing that no worker thread is actively executing or touching memory when `vm_pool_free()` tears down the pool.
-   4. **Clean Root Reset Invariant**: Between successive tasks, a worker thread must clear or pop any frame roots it pushed, preventing task-leaked root references from pinning memory into subsequent task iterations.
-
-3. **Architectural Trade-offs**:
-   1. Maintaining $N$ persistent VM instances consumes more baseline memory than spawning ephemeral threads, but eliminates the substantial kernel syscall and initialization overhead of thread creation on every task dispatch.
+1. **Established constraints**:
+   1. Reuse `task_queue_t` from [Thread-Safe Task Queue (Mutex & Condvar)](714027a_thread_safe_task_queue.md) for task dispatch and broadcast shutdown.
+   1. Every object reconstructed on a recipient thread must be allocated and tracked exclusively inside that recipient thread's `vm_t`.
+1. **Core systems invariants**:
+   1. **Zero cross-heap pointer aliasing**: No raw `object_t *` from VM $A$ is ever read, incremented, decremented, or stored by VM $B$; only standalone serialized byte payloads reside inside in-flight tasks and futures.
+   1. **Clean root reset between tasks**: Each worker resets or pops task frames after marshaling its result so leftover roots never pin dead graphs across subsequent jobs on the same persistent VM.
+   1. **Single-resolution future**: Every submitted task resolves its `future_t` exactly once—even if execution or marshaling fails—and wakes waiting callers via condition variable so `future_get` can never deadlock on failed jobs.
+   1. **Deterministic drain & join**: Shutdown closes the queue, wakes all workers, joins every OS thread *before* freeing pool structures, and leaves zero leaked marshal buffers or VM heaps.
+1. **Design choices**:
+   1. Decide who owns and frees the intermediate marshaled byte buffer when a caller retrieves a future result—and what happens if the caller destroys a `future_t` handle after a worker failed mid-task.
+   1. Decide when a persistent worker triggers `vm_collect_garbage()` (after every task vs. threshold-driven) and ensure local GC never contends on a lock with sibling workers.
 
 ______
 
 ## 3. Systems Concepts & Guiding Questions
 
-1. **Underlying Theory**:
-   1. Thread pool architectures and task distribution paradigms.
-   2. Cost amortization of runtime resources (allocators, stacks, symbol tables).
-   3. Amdahl's Law and limits of parallel speedup under shared synchronization.
-2. **Socratic Inquiries**:
-   1. What is the CPU and memory cost difference between creating a new `pthread_t` and `vm_t` for every single task versus dispatching tasks to a persistent pool of 4 worker threads?
-   2. How does the pool coordinate shutting down worker threads that are currently blocked in `pthread_cond_wait` waiting for tasks to arrive?
-   3. Why must each worker thread perform garbage collection on its own thread rather than having a centralized coordinator thread collect garbage for all workers?
-   4. What would happen if a worker task pushed frames to `vm->frames` but failed to pop them before the task returned? How would this impact subsequent tasks assigned to that same worker?
-3. **Failure Modes & Pitfalls**:
-   1. Deadlocks during shutdown if worker threads are waiting on a queue that is never closed or broadcast.
-   2. Memory leaks caused by freeing the pool struct before worker threads finish executing and terminate.
-   3. Worker thread state pollution across tasks when previous task roots are not cleared.
+1. **Underlying Theory**: Shared-nothing actor/worker architectures, thread-pool lifecycle amortization, futures/promises under Mesa condition variables, deep-copy marshaling vs. shared-heap synchronization, and CPython subinterpreters (PEP 554 / PEP 684).
+1. **First prediction**: Suppose Thread $A$ passes a raw `object_t *tuple` directly to Thread $B$ without marshaling, and both threads concurrently execute `object_refcount_inc` / `object_refcount_dec` or `vm_collect_garbage()`. List two distinct memory-safety bugs (even for an immutable tuple!) that immediately arise.
+1. **Follow-up case**: A worker task pushes two frames, fails partway through building a return tuple, and returns an error to the `future_t`. What happens to the next 100 tasks executed by that persistent worker if those two frames were not unwound before pulling the next job?
+1. **CPython Reality Check**: Contrast CPython's traditional single-GIL shared heap against **PEP 684 (A Per-Interpreter GIL)** and **PEP 734 (`interpreters` stdlib module)** (`just cpython-search "_PyInterpreterState" pystate`). Why do isolated subinterpreters pass data across channels via serialized bytes/memoryviews rather than sharing `PyObject *` pointers directly?
 
 ______
 
 ## 4. Implementation Steps & Touchpoints
 
-1. **Step-by-Step Execution Sequence**:
-   1. Define `vm_pool_t` and API declarations in `src/vm_pool.h`.
-   2. Implement worker thread entry function `static void *vm_pool_worker_loop(void *arg)` in `src/vm_pool.c`.
-   3. Implement `vm_pool_new(size_t num_workers, size_t queue_capacity)`.
-   4. Implement `vm_pool_submit(vm_pool_t *pool, vm_task_fn_t fn, void *arg)`.
-   5. Implement `vm_pool_shutdown(vm_pool_t *pool)` and `vm_pool_free(vm_pool_t *pool)`.
-   6. Update `justfile` recipes to include `src/vm_pool.c`.
-   7. Create multithreaded stress tests in `tests/test_vm_pool.c` testing massive task throughput, parallel GC passes, and clean shutdown.
-2. **File Touchpoints**:
-   1. `src/vm_pool.h`
-   2. `src/vm_pool.c`
-   3. `justfile`
-   4. `tests/test_vm_pool.c`
+1. **Micro-loops**:
+   1. Implement in-memory `marshal_to_bytes` and `unmarshal_from_bytes` on a single thread between two separate `vm_t` instances (or across a VM reset), verifying deep-copy pointer disjointness and cycle rejection.
+   1. Implement `future_t` (`new`, `resolve`, `fail`, `get`, `free`) and verify single-producer / single-consumer blocking and error propagation.
+   1. Build `vm_pool_t` (`new`, `submit`, `shutdown`, `free`) over `task_queue_t`, running concurrent tasks across 4 workers with independent local GC sweeps between tasks.
+   1. Test partial startup failure, corrupted/oversized marshal rejection, and shutdown under queued backlog.
+1. **File touchpoints**:
+   1. `src/vm_pool.h`, `src/vm_pool.c` (and `src/channel.h`, `src/channel.c` behind the concurrency platform boundary)
+   1. `src/serialize.h`, `src/serialize.c`
+   1. `tests/test_vm_pool.c`
 
 ______
 
 ## 5. Verification & Acceptance Criteria
 
 1. **Unit & Adversarial Tests**:
-   1. Concurrency throughput: Submit 20,000 tasks across a 4-worker pool where each task allocates 100 objects, pushes frames, and triggers periodic GC, verifying all tasks complete without memory corruption.
-   2. Immediate shutdown test: Initialize a pool, submit 500 tasks, and immediately invoke `vm_pool_shutdown()`, verifying clean teardown without dropped worker joins or deadlocks.
-   3. Single-worker edge case: Verify correct execution and FIFO processing when pool size is configured to 1 worker.
-2. **Zero-Leak Guarantee**: All pool memory, queue buffers, worker threads, and VM heap objects are confirmed 100% freed via `assert(boot_all_freed())`.
-3. **Tooling Quality Gates**: `just test` (100% pass under ASan/UBSan), `just lint`, and `just check` pass with zero compiler warnings.
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `learn-extract-lesson` skill.
+   1. Concurrent stress: 4 persistent workers executing hundreds of independent allocation + cyclic-garbage tasks concurrently while returning marshaled primitives, strings, and nested tuples via futures.
+   1. Heap isolation proof: assert reconstructed result pointers in the caller VM are distinct from worker addresses and survive worker pool destruction and caller GC sweeps.
+   1. Failure & shutdown paths: cyclic input rejection during marshal, task execution failure resolving the future with an error (never hanging `future_get`), and clean shutdown with pending queued jobs.
+1. **Zero-Leak Guarantee**: Once all futures are consumed/freed and the pool is joined and destroyed, `assert(boot_all_freed())` confirms zero leaked bytes across all threads.
+1. **Tooling Quality Gates**: `just test`, `just coverage`, `just lint`, and `just check`.
+1. **Milestone Completion & Lesson Extraction**: After review and verification, update the status to `Completed`, run `just update-dag`, and follow the `learn-extract-lesson` skill.
 
 ______
 
 ## 6. Recommended Reading & External References
 
 1. **Before Implementation (Conceptual Foundations)**:
-   - [Thread Pools and Worker Queues (POSIX Design Patterns)](https://hpc-tutorials.llnl.gov/posix/): Design patterns for thread pools, synchronization, and persistent worker loops.
-   - [Amdahl's Law and Parallel Scalability](https://en.wikipedia.org/wiki/Amdahl%27s_law): Theoretical principles governing multi-core parallel speedup and synchronization bottlenecks.
-2. **After Implementation (Deep Dives & Systems Context)**:
-   - [CPython concurrent.futures ProcessPoolExecutor](https://github.com/python/cpython/blob/main/Lib/concurrent/futures/process.py): How Python structures isolated worker pools with separate interpreter processes.
-   - [Nginx Worker Architecture and Process Model](https://www.nginx.com/blog/inside-nginx-how-we-designed-for-performance-scale/): Production architecture utilizing shared-nothing worker instances for multi-core scale.
+   - [W. Richard Stevens, Stephen A. Rago — *Advanced Programming in the UNIX Environment* (Addison-Wesley, 3rd Ed, 2013)](../resources/stevens_2013_advanced_programming_unix.pdf): Chapter 11 (Threads) and Chapter 12 (Thread Control), covering worker lifecycle, condition variables, and thread-safe teardown.
+   - [Actor Model & Shared-Nothing Concurrency](https://en.wikipedia.org/wiki/Shared-nothing_architecture): Isolating mutable heaps per worker and communicating exclusively by message passing.
+1. **After Implementation (Deep Dives & Systems Context)**:
+   - [PEP 684 — A Per-Interpreter GIL](https://peps.python.org/pep-0684/) and [PEP 554 — Multiple Interpreters in the Stdlib](https://peps.python.org/pep-0554/): How CPython isolates per-interpreter allocators, freelists, and GCs while passing values across channels.
+   - [Web Workers `structuredClone` Algorithm](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm): How JavaScript VMs (V8, SpiderMonkey) marshal object graphs across isolated worker heaps.

@@ -13,8 +13,8 @@ ______
 ---
 
 ## 1. System Engineering & Core Concepts
-- Explain the underlying computer science or systems programming concept.
-- Highlight pointer mechanics, memory layouts, or graph reachability rules.
+- Explain the underlying computer science, data-structure, algorithmic, or systems programming concept (including time/space complexity and amortized vs. worst-case guarantees when relevant).
+- Highlight pointer mechanics, memory layouts, loop/structural invariants, or graph reachability rules.
 - Note platform or C-specific quirks (e.g., namespace limitations, POSIX header collisions, alignment).
 
 ---
@@ -27,8 +27,9 @@ ______
 ---
 
 ## 3. Architectural Solutions & Mental Models
-- Provide the mental model or invariant that solved the problem.
-- Explain trade-offs between alternative designs (e.g., throughput vs. pause times, memory footprint vs. code complexity).
+- Provide the mental model or invariant (ownership, structural, or algorithmic) that solved the problem.
+- Explain trade-offs between alternative designs (e.g., asymptotic complexity vs. constant-factor cache locality, throughput vs. pause times, memory footprint vs. code complexity).
+- When the topic has a CPython counterpart (`list`, `deque`, `dict`, `heapq`, `bisect`, `fastsearch`, `unicode` interning, `gc`), briefly contrast the textbook algorithm with CPython's production adaptation and the constraint that drove it.
 - Diagram state transitions, phase separations, or multi-pass workflows.
 
 ---

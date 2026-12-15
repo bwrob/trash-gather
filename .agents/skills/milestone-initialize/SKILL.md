@@ -32,7 +32,7 @@ ______
 
 Use the [briefing template](./resources/briefing_template.md) and the [tutoring loop](../../../AGENTS.md#2-tutoring-loop).
 
-1. State the learning goal and the first operation's observable contract, including ownership and failure behavior where relevant. Include signatures when an established interface requires them.
+1. State the learning goal and the first operation's observable contract, including ownership, failure behavior, and target time/space complexity or structural invariants where relevant. Include signatures when an established interface requires them.
 1. Set up one concrete case and identify the first small task. Save proposed representations, growth policies, or cleanup sequences for after the developer's sketch or a request for a hint.
 1. Offer a reading from the milestone's Section 6 if it helps with the first task. Use the [literature lookup workflow](../../../resources/README.md#verify-citations-without-mcp) to verify the reference.
 

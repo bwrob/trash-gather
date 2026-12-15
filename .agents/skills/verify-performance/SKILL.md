@@ -69,6 +69,11 @@ When benchmarking the runtime or evaluating new data structures, implement acros
 - **Goal**: Quantifies cycle collector pause latency when resolving isolated multi-node cyclic meshes vs. linear objects.
 - **Pattern**: Construct rings of lists ($A \rightarrow B \rightarrow C \rightarrow A$) unrooted, measure cycle detection and sweep latency.
 
+### 6. Algorithmic Scaling & Asymptotic Verification (DSA Workloads)
+
+- **Goal**: Empirically compare asymptotic complexity and constant-factor cache locality across growing input sizes (e.g., linear scan vs. binary search, naive vs. KMP vs. CPython-style Horspool substring search, insertion sort vs. bottom-up merge sort, open-addressed hash table vs. AVL ordered map, $2\times$ vs. CPython $1.125\times$ growth, or standard vs. Floyd sift-down).
+- **Pattern**: Parameterize input size with `->Range(64, 1 << 14)` and annotate with `state.SetComplexityN(n)` / `->Complexity()` to measure both scaling behavior and crossover points where simpler $O(n)$ or $O(n^2)$ structures beat asymptotic winners due to L1 cache locality.
+
 ______
 
 ## 🛠️ Execution & Profiling Workflow

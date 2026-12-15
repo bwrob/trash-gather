@@ -42,19 +42,7 @@ ______
      └───────────┘                                └───────────┘
    ```
 
-   `vm_thread_t` wrapper layout:
-
-   ```c
-   typedef void *(*vm_worker_fn_t)(void *arg);
-
-   typedef struct VirtualMachineThread {
-       pthread_t handle;
-       vm_worker_fn_t worker_fn;
-       void *arg;
-       void *result;
-       bool joined;
-   } vm_thread_t;
-   ```
+   Design an opaque `vm_thread_t` handle encapsulating the backend OS thread handle, the user task callback and argument, the returned result slot, and join-state tracking so callers never touch `<pthread.h>` directly.
 
 2. **Core Systems Invariants**:
    1. **Heap Disjointness Invariant**: An `object_t` allocated in Heap A must never contain pointers to Heap B, nor may Heap B contain pointers to Heap A.

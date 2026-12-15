@@ -11,7 +11,7 @@ ______
 ## 1. Objective & Technical Scope
 
 1. Implement value equality for core numeric, string, and sequence types. Define how values of different numeric kinds compare before using equality for dictionary keys.
-1. Add three-way ordering and in-place list sorting. Keep Python-specific sort options and stability outside this exercise.
+1. Add three-way ordering and in-place list sorting (e.g., insertion sort or quicksort). Stable $O(n \log n)$ merging belongs to [Stable Bottom-Up Merge Sort](d55e7a5_stable_bottom_up_merge_sort.md); sorted lookup belongs to [Binary Search & Bisection](d459a26_binary_search_and_bisection.md).
 
 ______
 
@@ -25,6 +25,7 @@ ______
 
 ## 3. Systems Concepts & Guiding Questions
 
+1. **Underlying DSA Theory**: Strict weak ordering axioms (irreflexivity, antisymmetry, transitivity), why IEEE 754 `NaN` breaks total ordering, and the trade-off between $O(n^2)$ insertion sort (adaptive, in-place, zero allocation) and $O(n \log n)$ comparison sorts. This ordering contract powers [Binary Search & Bisection](d459a26_binary_search_and_bisection.md), [Binary Min-Heap & Priority Queue](79e76d9_binary_min_heap_priority_queue.md), [Stable Bottom-Up Merge Sort](d55e7a5_stable_bottom_up_merge_sort.md), and [Balanced BST (AVL) Ordered Map](f2ecdd8_balanced_bst_avl_ordered_map.md).
 1. **First prediction**: Compare an integer at the edge of its range with a nearby floating-point value. What can go wrong if the integer is converted to the float type before checking equality?
 1. **Follow-up case**: A list contains an incomparable element. What must be established before handing elements to a C library comparator that returns only a sort order?
 

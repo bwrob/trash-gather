@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 4 / 5\
 **Focus:** Eliminate the tagged union by adopting offset-0 base header embedding (`PyObject` style), and measure per-type representation costs.\
-**Prerequisites:** [Type Descriptor Tables & Function Pointer Dispatch](54d0d12_type_descriptor_vtables.md)
+**Prerequisites:** [Type Descriptor Tables & Function Pointer Dispatch](54d0d12_type_descriptor_vtables.md), [Object Header Bitflags & Memory Layout](c87f151_object_header_bitflags.md)
 
 ______
 
@@ -17,26 +17,18 @@ ______
 
 ## 2. Architectural Design & Invariants
 
-1. **Memory Layout & Pointer Graph**:
-   - Base header struct:
+1. **Memory Layout & Offset-0 Prefix Principle**:
+   - Instead of every `object_t` paying for the largest variant of a tagged `union`, define `object_t` purely as the common metadata header (`kind`, mark/flags, `refcount`, `tracker_id`) and embed `object_t base;` as the **very first member (byte offset `0`)** of each concrete object struct (including variable-sized `tuple` with a trailing flexible array member):
 
-     ```c
-     typedef struct Object {
-       object_kind_t kind;
-       bool is_marked;
-       size_t tracker_id;
-       size_t refcount;
-     } object_t;
-     ```
-
-   - Concrete variable-sized tuple struct:
-
-     ```c
-     typedef struct {
-       object_t base;
-       size_t size;
-       object_t *items[];
-     } tuple_object_t;
+     ```text
+     int_object_t                    tuple_object_t (variable-length FAM)
+     +------------------------+      +------------------------+
+     | offset 0: object_t base|      | offset 0: object_t base|
+     +------------------------+      +------------------------+
+     | int value              |      | size_t size            |
+     +------------------------+      +------------------------+
+                                     | object_t *items[0..N)  |
+                                     +------------------------+
      ```
 
 1. **Core Systems Invariants**:

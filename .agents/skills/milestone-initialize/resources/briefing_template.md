@@ -2,7 +2,7 @@
 
 - **Branch and prerequisites** — Confirm the milestone, prerequisite status, and working branch in one line.
 - **Learning goal** — Explain the runtime behavior the developer will learn to reason about.
-- **Observable contract** — State what callers can rely on, including ownership, valid inputs, and failure behavior where relevant.
+- **Observable contract** — State what callers can rely on, including ownership, valid inputs, failure behavior, and target time/space complexity or structural invariants where relevant.
 - **First case** — Set up one specific input or state transition for the developer to sketch. For example, show an existing list and an append that requires more room. Leave the before-and-after ownership or failure trace for the next turn.
 - **First task** — Identify one operation to design and verify. Link to a short reading when it helps with that operation.
 

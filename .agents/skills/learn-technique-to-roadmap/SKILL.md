@@ -1,9 +1,10 @@
 ---
 name: learn-technique-to-roadmap
 description: >-
-  Identify a C or systems programming technique from the learner's description, explain it briefly,
-  and propose a small exercise for the trash-gather roadmap. Edit the roadmap after the learner
-  approves the proposal. Use milestone-plan for routine roadmap maintenance.
+  Identify a C, systems programming, or data structures & algorithms (DSA) technique from the
+  learner's description, explain it briefly, and propose a small exercise for the trash-gather
+  roadmap. Edit the roadmap after the learner approves the proposal. Use milestone-plan for
+  routine roadmap maintenance.
 ---
 
 # Technique to Roadmap

@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 2 / 5\
 **Focus:** Implement a concurrent bounded FIFO task queue using POSIX mutexes and condition variables, mastering mutual exclusion, condition wait loops, and thread shutdown protocols.\
-**Prerequisites:** [Isolated Worker Thread & Thread-Local VM](99d514b_isolated_worker_thread.md)
+**Prerequisites:** [Isolated Worker Thread & Thread-Local VM](99d514b_isolated_worker_thread.md), [Circular Deque & Ring Buffer](20665bc_circular_deque_ring_buffer.md)
 
 ______
 
@@ -43,16 +43,7 @@ ______
      └───────────┴───────────┴───────────┴───────────┘
    ```
 
-   `task_t` definition:
-
-   ```c
-   typedef void (*task_fn_t)(void *arg);
-
-   typedef struct Task {
-       task_fn_t fn;
-       void *arg;
-   } task_t;
-   ```
+   Design each queue slot (`task_t`) to pair a task callback function pointer with its opaque context pointer, reusing the modular `(head + i) % capacity` ring-buffer indexing invariant from [Circular Deque & Ring Buffer](20665bc_circular_deque_ring_buffer.md).
 
 2. **Core Systems Invariants**:
    1. **Mutual Exclusion Invariant**: Any read or write to `buffer`, `head`, `tail`, `count`, or `is_closed` must occur exclusively while holding `lock`.

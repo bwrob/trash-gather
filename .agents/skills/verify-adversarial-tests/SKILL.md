@@ -71,6 +71,14 @@ Whenever code allocates or transforms a sequence of $N$ objects in a loop:
 - **Arbitrary Creation Order**: Allocate children before containers and containers before children. Ensure `vm_free()` and `sweep()` do not suffer from order-of-destruction `heap-use-after-free` (the Single-Pass Deallocation Trap).
 - **Tracker ID Invariant**: After `vm_collect_garbage()`, verify that surviving objects in `CURRENT_VM->objects` have their `obj->tracker_id` re-synchronized to their new array index following compaction.
 
+### 6. Algorithmic & Data-Structure Invariants
+
+Whenever testing a data structure or algorithm (deques, bisection, heaps, sorts, trees, tries, string matchers, or graph traversals):
+
+- **Structural Invariant Checkers**: Write a test-side validator that asserts the defining invariant after every mutation (e.g., `parent <= child` across a binary heap, BST key ordering + exact node heights + $|\text{bf}| \le 1$ in an AVL tree, ring-buffer wrap-around order, or zero dead leaves in a trie).
+- **Degenerate & Adversarial Topologies**: Probe inputs that trigger worst-case behavior or subtle off-by-one bugs: empty and single-element inputs, non-power-of-two lengths, sorted/reverse-sorted/all-equal sequences, clustered duplicates, repetitive overlapping substrings (`"aaab"` in `"aaaa...ab"`), diamond DAGs, self-loops, figure-8 cycles, and cross-edges into finished SCCs.
+- **Stability & Equivalence Checks**: Verify sort stability using distinct objects with equal keys, and cross-check optimized algorithms (e.g., KMP, bottom-up merge sort, AVL traversal) against simple brute-force oracles on small inputs.
+
 ______
 
 ## 📝 Maintained Test Examples

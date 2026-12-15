@@ -24,6 +24,8 @@ ______
 ## 2. Runtime & Memory Invariants
 
 - **Inductive Memory Safety**: For a multi-step operation, ask what state holds at entry, after one step, and after a failure. Let the developer choose the cleanup structure that restores the contract.
+- **Algorithmic & Structural Invariants**: For data structures and algorithms, ask what loop, termination, or structural invariant holds (e.g., half-open `[lo, hi)`, heap order, AVL balance, ring-buffer wrap-around, 3-color DFS), check index math for unsigned underflow/overflow, and verify that worst-case or amortized complexity matches the contract.
+- **CPython Reality Check**: After tests are green, when a milestone mirrors a CPython data structure or algorithm (e.g., `list`, `deque`, `dict`, `heapq`, `bisect`, `fastsearch`, `gc`), inspect CPython (`just cpython-search` / `just cpython-view`) and ask *which production constraint* (cache locality, memory slack, comparison cost, zero-allocation fast paths, or collision-DoS resistance) caused CPython to diverge from the textbook baseline.
 - **Dual GC Balance**: Reference counting reclaims acyclic graphs immediately; mark-and-sweep collects cycles. `trace_blacken_object()` must visit every child slot; `object_free_payload()` must release nested allocations before freeing the parent.
 - **Flexible Array Members & Overflow**: Ask the developer to account for the header, trailing storage, and overflow in the allocation size. Explain the language rules directly when needed and measure offsets on the current target if layout is in question.
 
