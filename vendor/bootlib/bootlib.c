@@ -37,8 +37,8 @@
  */
 #define MAX_BOOT_ALLOCATIONS 65536
 
-#define BOOT_HASH_CAPACITY 131072
-#define BOOT_HASH_MASK (BOOT_HASH_CAPACITY - 1)
+#define BOOT_HASH_CAPACITY 131072U
+#define BOOT_HASH_MASK (BOOT_HASH_CAPACITY - 1U)
 
 /**
  * Internal tracking structure for a single memory allocation.
@@ -47,10 +47,10 @@ typedef struct
 {
     void *ptr;        /**< Pointer returned by allocator */
     size_t size;      /**< Allocation size in bytes */
-    bool freed;       /**< Deallocation status flag */
     const char *file; /**< Source file where allocation occurred */
-    int line;         /**< Line number where allocation occurred */
     size_t alloc_id;  /**< Monotonically increasing allocation sequence ID */
+    int line;         /**< Line number where allocation occurred */
+    bool freed;       /**< Deallocation status flag */
 } boot_alloc_t;
 
 static boot_alloc_t g_allocs[MAX_BOOT_ALLOCATIONS];
@@ -81,11 +81,11 @@ static inline size_t hash_ptr(
 )
 {
     uintptr_t p = (uintptr_t)ptr;
-    p ^= p >> 30;
+    p ^= p >> 30U;
     p *= 0xbf58476d1ce4e5b9ULL;
-    p ^= p >> 27;
+    p ^= p >> 27U;
     p *= 0x94d049bb133111ebULL;
-    p ^= p >> 31;
+    p ^= p >> 31U;
     return (size_t)p;
 }
 
@@ -289,10 +289,12 @@ void boot_set_fail_alloc_after(
  * @param after Number of successful allocations before failure begins.
  * @param repeat Number of consecutive allocations to fail (-1 for persistent failure).
  */
+/* NOLINTBEGIN(bugprone-easily-swappable-parameters) */
 void boot_set_fail_alloc_repeat(
     int after,
     int repeat
 )
+/* NOLINTEND(bugprone-easily-swappable-parameters) */
 {
     g_fail_alloc_after = after;
     g_fail_alloc_repeat = repeat;
@@ -436,7 +438,9 @@ void *boot_realloc(
     {
         if (old_addr != 0 && (uintptr_t)new_ptr != old_addr)
         {
+            /* NOLINTBEGIN(clang-analyzer-unix.Malloc,performance-no-int-to-ptr) */
             track_free((void *)old_addr);
+            /* NOLINTEND(clang-analyzer-unix.Malloc,performance-no-int-to-ptr) */
         }
         track_add(new_ptr, size, file, line);
         if (size > old_size && old_size > 0)

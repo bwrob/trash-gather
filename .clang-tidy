@@ -14,9 +14,10 @@ Checks: '
   -bugprone-multi-level-implicit-pointer-conversion,
   -bugprone-narrowing-conversions,
   -clang-analyzer-security.insecureAPI.strcpy,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
   -modernize-*,
   -cppcoreguidelines-*
 '
 WarningsAsErrors: '*'
-HeaderFilterRegex: '^(src|include)/.*'
+HeaderFilterRegex: '^(src|include|tests|vendor/bootlib)/.*'
 FormatStyle: 'none'

@@ -1,145 +1,159 @@
 #!/usr/bin/env python3
-"""
-Generate and synchronize the Mermaid DAG in roadmap/README.md from roadmap milestone writeups.
-Applies Transitive Reduction to eliminate redundant cross-tier shortcut edges while
-preserving all prerequisite definitions in the milestone markdown files.
-"""
+"""Synchronize derived roadmap fields and Mermaid dependency edges."""
 
 import re
 import sys
-from collections import defaultdict
-from pathlib import Path
-from typing import Any
+
+from roadmap_model import (
+    ID,
+    ROOT,
+    STATUS_DISPLAY,
+    Milestone,
+    load_milestones,
+    prerequisite_graph,
+    reduced_edges,
+)
+
+MERMAID = re.compile(r"^```mermaid\n(.*?)^```$", re.M | re.S)
+EDGE_START = "  %% ROADMAP_EDGES_START\n"
+EDGE_END = "  %% ROADMAP_EDGES_END\n"
+NODE = re.compile(rf'^(?P<label> +m_(?P<key>{ID})\["[^\n]*?"\]:::)\w+$', re.M)
+ROW = re.compile(
+    rf"^1\. \*\*\[[^\n]+\]\([^\n]+\)\*\*\n\n"
+    rf" +\- \*\*ID:\*\* `(?P<key>{ID})`\n(?: +\- \*\*[^\n]+\n)*",
+    re.M,
+)
 
 
-def load_milestones(roadmap_dir: Path) -> dict[str, dict[str, Any]]:
-    """Load all milestone metadata and prerequisites from markdown files."""
-    milestones: dict[str, dict[str, Any]] = {}
-    for fpath in sorted(roadmap_dir.glob("*_*.md")):
-        content = fpath.read_text(encoding="utf-8")
-        id_m = re.search(r"\*\*ID:\*\*\s*`([a-f0-9]{7})`", content)
-        if not id_m:
+def format_index_entry(milestone: Milestone) -> str:
+    """Render the Markdown fields beneath an existing tier heading."""
+    status = STATUS_DISPLAY[milestone.status][0]
+    prerequisites = ", ".join(f"[`{name[:7]}`]({name})" for name in milestone.prerequisites)
+    return (
+        f"1. **[{milestone.title}]({milestone.path.name})**\n\n"
+        f"   - **ID:** `{milestone.key}`\n"
+        f"   - **Status:** {status}\n"
+        f"   - **Difficulty:** {milestone.difficulty} / 5\n"
+        f"   - **Prerequisites:** {prerequisites or 'None'}\n"
+        f"   - **Focus:** {milestone.focus}\n"
+    )
+
+
+def tiers_in(content: str, heading: str, entry: re.Pattern[str], label: str) -> dict[str, int]:
+    """Resolve each entry's manually chosen tier and reject duplicate placement."""
+    tier = None
+    tiers: dict[str, int] = {}
+    markers = re.compile(rf"{heading}|{entry.pattern}", re.M)
+    for match in markers.finditer(content):
+        if match["tier"] is not None:
+            next_tier = int(match["tier"])
+            if next_tier not in range(6) or (tier is not None and next_tier <= tier):
+                raise ValueError(f"{label}: tiers must appear once each in increasing order")
+            tier = next_tier
             continue
-        m_id = id_m.group(1)
-        diff_m = re.search(r"\*\*Difficulty:\*\*\s*(\d+)", content)
-        diff = int(diff_m.group(1)) if diff_m else 1
-        status_m = re.search(r"\*\*Status:\*\*\s*(.+)", content)
-        status = status_m.group(1).strip() if status_m else "Planned"
-        slug_m = re.match(r"([a-f0-9]{7})_(.+)\.md", fpath.name)
-        slug = slug_m.group(2) if slug_m else fpath.stem
-        prereq_match = re.search(r"\*\*Prerequisites:\*\*\s*(.+)", content)
-        prereq_ids: list[str] = []
-        if prereq_match:
-            prereqs = re.findall(r"\[([^\]]+)\]\(([a-f0-9]{7})_[^)]+\.md\)", prereq_match.group(1))
-            prereq_ids = [p[1] for p in prereqs]
-
-        milestones[m_id] = {
-            "id": m_id,
-            "slug": slug,
-            "diff": diff,
-            "status": status,
-            "prereqs": prereq_ids,
-            "file": fpath,
-        }
-    return milestones
+        key = match["key"]
+        if tier is None or key in tiers:
+            raise ValueError(f"{label}: duplicate entry or missing tier for {key}")
+        tiers[key] = tier
+    return tiers
 
 
-def _build_reachability(adj: dict[str, set[str]], nodes: set[str]) -> dict[str, set[str]]:
-    """Compute transitive reachability sets for each node in the DAG."""
-    reach: dict[str, set[str]] = {}
-
-    def get_reachable(u: str) -> set[str]:
-        if u in reach:
-            return reach[u]
-        res: set[str] = set()
-        for v in adj[u]:
-            res.add(v)
-            res.update(get_reachable(v))
-        reach[u] = res
-        return res
-
-    for n in nodes:
-        get_reachable(n)
-    return reach
-
-
-def _is_redundant_edge(
-    u: str, v: str, adj: dict[str, set[str]], reach: dict[str, set[str]]
-) -> bool:
-    """Check if direct edge u -> v has an alternate path u -> w ~> v."""
-    return any(w != v and v in reach[w] for w in adj[u])
-
-
-def compute_transitive_reduction(
-    milestones: dict[str, dict[str, Any]],
-) -> list[tuple[str, str]]:
-    """Compute the transitive reduction of the DAG: remove (u -> v) if path u ~> v exists."""
-    adj: dict[str, set[str]] = defaultdict(set)
-    for m_id, data in milestones.items():
-        prereqs: list[str] = data["prereqs"]
-        for p in prereqs:
-            adj[p].add(m_id)
-
-    all_nodes = set(milestones.keys())
-    reach = _build_reachability(adj, all_nodes)
-
-    reduced_edges: list[tuple[str, str]] = []
-    for u in sorted(all_nodes):
-        for v in sorted(adj[u]):
-            if not _is_redundant_edge(u, v, adj, reach):
-                reduced_edges.append((u, v))
-
-    return reduced_edges
+def validate_placement(
+    milestones: dict[str, Milestone],
+    graph: dict[str, tuple[str, ...]],
+    index_tiers: dict[str, int],
+    node_tiers: dict[str, int],
+) -> None:
+    """Require matching placements, calibrated tiers, and prerequisite-first reading order."""
+    for label, entries in (("index", index_tiers), ("diagram", node_tiers)):
+        missing = sorted(milestones.keys() - entries.keys())
+        unknown = sorted(entries.keys() - milestones.keys())
+        if missing or unknown:
+            raise ValueError(
+                f"{label}: milestone IDs differ (missing={missing}, unknown={unknown})"
+            )
+    for key, tier in index_tiers.items():
+        milestone = milestones[key]
+        if node_tiers[key] != tier:
+            raise ValueError(
+                f"{key}: index tier {tier} differs from diagram tier {node_tiers[key]}"
+            )
+        expected = 0 if tier == 0 and milestone.status == "Completed" else milestone.difficulty
+        if tier != expected:
+            raise ValueError(f"{key}: expected tier {expected}, found tier {tier}")
+    seen: set[str] = set()
+    for key in index_tiers:
+        if missing_dependencies := set(graph[key]) - seen:
+            raise ValueError(
+                f"index: place {key} after its prerequisites {sorted(missing_dependencies)}"
+            )
+        seen.add(key)
 
 
-def update_roadmap_readme(roadmap_readme: Path, reduced_edges: list[tuple[str, str]]) -> None:
-    """Update only the edges block in the Mermaid diagram inside roadmap/README.md."""
-    content = roadmap_readme.read_text(encoding="utf-8")
-
-    # Map milestone hash to Mermaid node identifier (e.g. "d9c6780" -> "m_d9c6780")
-    node_names: dict[str, str] = {}
-    for line in content.splitlines():
-        m1 = re.search(r"(m_[a-f0-9]{7})\[", line)
-        if m1:
-            node_names[m1.group(1)[2:]] = m1.group(1)
-            continue
-        m2 = re.search(r"(\w+)\[\"([a-f0-9]{7}):", line)
-        if m2:
-            node_names[m2.group(2)] = m2.group(1)
-
-    # Sort edges by Mermaid node names
-    def edge_sort_key(edge: tuple[str, str]) -> tuple[str, str]:
-        return (node_names.get(edge[0], edge[0]), node_names.get(edge[1], edge[1]))
-
-    edge_lines: list[str] = []
-    for u, v in sorted(reduced_edges, key=edge_sort_key):
-        if u in node_names and v in node_names:
-            edge_lines.append(f"  {node_names[u]} --> {node_names[v]}")
-
-    formatted_edges = "\n".join(edge_lines)
-
-    # Replace the edge section in the Mermaid block
-    pattern = r"(\n  subgraph Tier5 .*?end\s*\n  end\s*\n\n)(.*?)(\n\s*Tier0 ~~~ Tier1)"
-    match = re.search(pattern, content, re.DOTALL)
-    if not match:
-        print(
-            "ERROR: Could not locate edge block in roadmap/README.md Mermaid diagram",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-
-    new_content = content[: match.start(2)] + formatted_edges + content[match.end(2) :]
-    roadmap_readme.write_text(new_content, encoding="utf-8")
-    print(f"✓ Synchronized Mermaid diagram: {len(edge_lines)} transitively reduced edges.")
+def render_edges(mermaid: str, edges: list[tuple[str, str]]) -> str:
+    """Replace the marked edge block while preserving the surrounding layout."""
+    if mermaid.count(EDGE_START) != 1 or mermaid.count(EDGE_END) != 1:
+        raise ValueError("diagram: expected one marked prerequisite edge block")
+    start, _, after = mermaid.partition(EDGE_START)
+    _, end, suffix = after.partition(EDGE_END)
+    if not end:
+        raise ValueError("diagram: prerequisite edge markers are out of order")
+    unmanaged = NODE.sub("", start + suffix)
+    if re.search(r"^ *m_\w+\s+[-<.]", unmanaged, re.M):
+        raise ValueError("diagram: milestone edges must be inside the generated block")
+    return (
+        start + EDGE_START + "".join(f"  m_{a} --> m_{b}\n" for a, b in edges) + EDGE_END + suffix
+    )
 
 
-def main() -> None:
-    roadmap_dir = Path("roadmap")
-    roadmap_readme = roadmap_dir / "README.md"
-    milestones = load_milestones(roadmap_dir)
-    reduced_edges = compute_transitive_reduction(milestones)
-    update_roadmap_readme(roadmap_readme, reduced_edges)
+def synchronize(content: str, milestones: dict[str, Milestone]) -> str:
+    """Produce the canonical index and diagram while respecting manual tier placement."""
+    graph = prerequisite_graph(milestones)
+    edges = reduced_edges(graph)
+    diagrams = [
+        match
+        for match in MERMAID.finditer(content)
+        if EDGE_START in match[1] or EDGE_END in match[1]
+    ]
+    if len(diagrams) != 1:
+        raise ValueError("expected one Mermaid diagram with a marked prerequisite edge block")
+    diagram = diagrams[0]
+    mermaid = diagram[1]
+    index = content[diagram.end() :]
+    nodes = tiers_in(mermaid, r"^  subgraph Tier(?P<tier>\d+) \[", NODE, "diagram")
+    rows = tiers_in(index, r"^### Tier (?P<tier>\d+):", ROW, "index")
+    if len(re.findall(r"^ +m_\w+\[", mermaid, re.M)) != len(nodes):
+        raise ValueError("diagram: invalid milestone node; use m_<hash> with a status class")
+    validate_placement(milestones, graph, rows, nodes)
+    mermaid = NODE.sub(
+        lambda match: match["label"] + STATUS_DISPLAY[milestones[match["key"]].status][1], mermaid
+    )
+    return (
+        content[: diagram.start(1)]
+        + render_edges(mermaid, edges)
+        + content[diagram.end(1) : diagram.end()]
+        + ROW.sub(lambda match: format_index_entry(milestones[match["key"]]), index)
+    )
+
+
+def main() -> int:
+    """Update the roadmap after all sources and placements pass validation."""
+    path = ROOT / "roadmap/README.md"
+    try:
+        original = path.read_text(encoding="utf-8")
+        updated = synchronize(original, load_milestones(path.parent))
+        if updated != original:
+            path.write_text(updated, encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+    print(
+        "Roadmap already synchronized."
+        if updated == original
+        else "Synchronized roadmap index and diagram."
+    )
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

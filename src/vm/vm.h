@@ -36,12 +36,12 @@ void vm_collect_garbage(
 );
 
 void trace_blacken_object(
-    vm_stack_t *gray_objects,
-    object_t *obj
+    object_t *obj,
+    vm_stack_t *gray_objects
 );
 void trace_mark_object(
-    vm_stack_t *gray_objects,
-    object_t *obj
+    object_t *obj,
+    vm_stack_t *gray_objects
 );
 
 void vm_new(

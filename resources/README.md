@@ -2,13 +2,12 @@
 
 This directory houses technical literature, canonical textbooks, research papers, and bibliography metadata supporting the implementation, design decisions, and learning objectives of the `trash-gather` runtime.
 
-Rather than relying on static, manually curated chapter indexes, the repository employs a dynamic, 100% local, offline **Retrieval-Augmented Generation (RAG)** system integrated directly into the pair-programming environment via the **Model Context Protocol (MCP)**.
+The repository uses local **Retrieval-Augmented Generation (RAG)** to search its literature. The search runs through the CLI or a local **Model Context Protocol (MCP)** server.
 
 - **Bibliography Database**: [`references.bib`](./references.bib)
 - **Local Vector Database**: `.rag_db/` (LanceDB columnar storage, gitignored)
 - **RAG Engine & Typer CLI**: [`scripts/resources_rag/rag.py`](../scripts/resources_rag/rag.py)
 - **MCP Server**: [`scripts/resources_rag/mcp_server.py`](../scripts/resources_rag/mcp_server.py)
-- **Agent Plugin Config**: [`.agents/plugins/literature-rag/`](../.agents/plugins/literature-rag/)
 
 ______
 
@@ -33,7 +32,7 @@ flowchart TD
 
     subgraph Interfaces ["Access Interfaces"]
         CLI["Developer CLI\njust rag-search '<query>'\njust rag-index [slug]"]
-        MCP["MCP Server (stdio)\nscripts/resources_rag/mcp_server.py\nRegistered in .agents/plugins/"]
+        MCP["MCP Server (stdio)\nscripts/resources_rag/mcp_server.py"]
         AGENT["AI Pair Programmer\nsearch_literature()\nget_book_page()\nget_book_toc()\nlist_literature_books()"]
     end
 
@@ -218,13 +217,23 @@ just lint-resources
 
 ______
 
-## 🤖 Model Context Protocol (MCP) Integration
+## Model Context Protocol (MCP) Integration
 
-The RAG pipeline is exposed as a repository-local **MCP Server** configured under [`.agents/plugins/literature-rag/`](../.agents/plugins/literature-rag/).
+Register a local server named `literature-rag` in your MCP client's configuration. Set the transport to `stdio`, the executable to `uv`, and the argument list to:
 
-### Communication Transport
+```json
+["run", "--directory", "/absolute/path/to/trash-gather", "python", "scripts/resources_rag/mcp_server.py"]
+```
 
-The MCP server operates over standard I/O (`stdio`). When an Antigravity agent starts, the environment spawns the Python server process (`scripts/resources_rag/mcp_server.py`) and discovers available tools dynamically.
+Use the absolute path to your checkout so the client can start the server from any working directory. If the client launches processes with a restricted `PATH`, use the absolute path to `uv` as the executable. The client starts the process and discovers its tools over stdin and stdout.
+
+Semantic search requires a local index. Set it up from the checkout with `just rag-index` and check its contents with `just rag-stats`. The first dependency or embedding-model download may require network access.
+
+### Verify Citations Without MCP
+
+Use the milestone's reading list or [the bibliography](references.bib) to locate a tracked PDF or EPUB. Open the document and use its table of contents and text search to find the passage. For a PDF, check the page label printed in the book as well as the viewer's physical page number. Cite the section for EPUB editions without stable pagination.
+
+If the index is available, `just rag-search "<query>"` can suggest passages and `just rag-search "<query>" "<slug>"` narrows the search to one book. Verify the excerpt in the tracked document before citing it. With MCP, use `get_book_toc` and `get_book_page` for that check. If a location cannot be verified, leave its citation pending.
 
 ### Agent Tool Interfaces
 

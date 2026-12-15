@@ -71,16 +71,16 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Update `matrix_t` in `src/object.h` to include `size_t stride_row; size_t stride_col; object_t *base;`.
-   - Update `matrix_get` and `matrix_set` in `src/object.c` to use strided indexing.
-   - Implement `object_t *matrix_transpose(object_t *mat)` in `src/object.c`.
-   - Update `object_decref_children` and `object_free_payload` in `src/object.c` to handle `base` ownership.
-   - Update `trace_blacken_object` in `src/vm.c` to trace `mat->data.v_matrix.base`.
-   - Implement `object_t *matrix_matmul(object_t *a, object_t *b)` in `src/object.c`.
+   - Update `matrix_t` in `src/vm_objects/object.h` to include `size_t stride_row; size_t stride_col; object_t *base;`.
+   - Update `matrix_get` and `matrix_set` in `src/vm_objects/object.c` to use strided indexing.
+   - Implement `object_t *matrix_transpose(object_t *mat)` in `src/vm_objects/object.c`.
+   - Update `object_decref_children` and `object_free_payload` in `src/vm_objects/object.c` to handle `base` ownership.
+   - Update `trace_blacken_object` in `src/vm/vm.c` to trace `mat->data.v_matrix.base`.
+   - Implement `object_t *matrix_matmul(object_t *a, object_t *b)` in `src/vm_objects/object.c`.
    - Add unit tests in `tests/test_matrix.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.c`
    - `tests/test_matrix.c`
 
 ______

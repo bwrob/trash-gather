@@ -11,7 +11,7 @@ ______
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**: Implement a non-intrusive heap visualizer module (`src/inspector.c`) that traverses root frames and uncollected heap objects to render hierarchical ASCII trees, box-and-pointer diagrams, and cyclic reference markers directly to terminal output or via the REPL.
-1. **Scope Boundaries**: Graphical web UIs or GUI desktop windows are intentionally out of scope; terminal-based UTF-8 / ASCII formatting provides instant, zero-dependency visual insight into memory topology.
+1. **Scope Boundaries**: Graphical web UIs or GUI desktop windows are intentionally out of scope; keep the base renderer ASCII so the output is portable and easy to assert in tests.
 
 ______
 
@@ -37,8 +37,8 @@ ______
 1. **Core Systems Invariants**:
    - Non-intrusive inspection invariant: Visualizing the heap or printing pointer graphs must never mutate refcounts, alter object payloads, or disturb GC mark bits.
    - Cycle suppression invariant: Visualizer graph traversal must track visited object pointers (using a temporary lookup set or address table) to guarantee termination on cyclic reference structures.
-   - Safe root isolation invariant: Traversing live heap roots must strictly read through valid frame pointers and safely handle uninitialized or `None` slots without dereferencing NULL.
-1. **Architectural Trade-offs**: Dynamic visited pointer tracking set vs static recursion depth limits; tracking visited pointers ensures complete, cycle-safe rendering of arbitrarily tangled graphs without risking stack overflows or missing cycles.
+   - Safe root isolation invariant: Traversing live heap roots must strictly read through valid frame pointers and safely handle unused NULL slots or live objects without dereferencing NULL.
+1. **Architectural Trade-offs**: Dynamic visited pointer tracking set vs static recursion depth limits; tracking visited objects prevents revisiting cycles. An explicit traversal worklist or a documented depth bound addresses stack usage separately.
 
 ______
 
@@ -63,7 +63,7 @@ ______
    1. Write unit tests in `tests/test_inspector.c` asserting correct ASCII rendering and cycle suppression on linear, tree, and cyclic graph topologies.
 1. **File Touchpoints**:
    1. `src/inspector.h`, `src/inspector.c`
-   1. `src/vm.h`, `src/vm.c`
+   1. `src/vm/vm.h`, `src/vm/vm.c`
    1. `tests/test_inspector.c`
 
 ______

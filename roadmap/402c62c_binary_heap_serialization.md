@@ -4,20 +4,20 @@
 **Status:** Planned\
 **Difficulty:** 3 / 5\
 **Focus:** Serialize and deserialize heap object graphs to and from binary files using standard C streams (`FILE*`, `fwrite`, `fread`), mastering binary file format layouts, magic headers, endianness awareness, and stream error handling.\
-**Prerequisites:** [Dynamic String Builder & Safe Formatting](4911b8b_dynamic_string_builder.md), [Cycle-Safe String Representation & Object Printing](bf0a981_cycle_safe_string_repr.md)
+**Prerequisites:** [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md), [Immutable ASCII String Object](e67154d_immutable_ascii_string_object.md), [Boolean Immortal Singletons & Truthiness](6c3a989_bool_singletons_and_truthiness.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**:
-   - Design a simple binary file format ("TG_DUMP") with a 4-byte magic header (`0x54474743` - "TGGC"), format version, object count, and encoded records.
+   - Design a versioned binary format with a fixed magic byte sequence, an explicit byte order for stored integers, a root record ID, and a bounded object count.
    - Implement `bool vm_dump_to_file(const object_t *root, const char *filepath);` writing object graphs to disk via `fwrite()`.
    - Implement `object_t *vm_load_from_file(const char *filepath);` reconstructing object graphs using `fread()` and integrating newly created objects into VM tracking.
    - Handle acyclic graphs and simple shared references safely during serialization.
 1. **Scope Boundaries**:
-   - Complex cyclic graph preservation across files is deferred to advanced serializer extensions.
-   - Cross-architecture big-endian/little-endian bit swapping is an optional extension.
+   - Reject cyclic graphs in the initial format. Preserve shared references within the accepted acyclic graph.
+   - Define portable integer encodings first. For floating-point values, document the supported representation and reject an unsupported build or record format.
 
 ______
 
@@ -64,9 +64,9 @@ ______
      - `bool vm_dump_to_file(const object_t *root, const char *filepath);`
      - `object_t *vm_load_from_file(const char *filepath);`
    - Create `src/serialize.c` implementing binary format serialization for Scalars (Int, Float, String, Bool, None) and Containers (Tuple, List).
-   - Implement defensive header verification (`MAGIC == 0x54474743`) and EOF detection.
+   - Validate the exact magic bytes, version, lengths, and record references before publishing the root. Reject truncation and out-of-range references.
    - Implement rollback deallocation helper in case of corrupted file payloads.
-   - Add unit tests in `tests/test_serialize.c` verifying dump, reload, equality comparison, and corrupted file rejection.
+   - Add unit tests in `tests/test_serialize.c` verifying dump, reload, shared identity within a decoded graph and rejection of invalid input.
 1. **File Touchpoints**:
    - `src/serialize.h`, `src/serialize.c`
    - `tests/test_serialize.c`

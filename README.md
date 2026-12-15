@@ -50,7 +50,7 @@ just test
 just run
 ```
 
-For the complete developer command reference, test filters, benchmarking, and AI pair-programming directives, see **[`AGENTS.md`](AGENTS.md)**.
+Run `just --list` for developer commands. For AI pair programming, use [`AGENTS.md`](AGENTS.md) as the project instructions. If your client does not load it automatically, include it in the session context. Literature search is available through the CLI or as a local MCP server. [Literature setup](resources/README.md)
 
 ## 🎯 Architecture & Roadmap
 

@@ -4,14 +4,14 @@
 **Status:** Planned\
 **Difficulty:** 3 / 5\
 **Focus:** Transition from purely manual collection calls to an automatic, threshold-driven GC pacing engine triggered during memory allocation.\
-**Prerequisites:** [Garbage Collector Telemetry & Allocation Statistics](330a2b1_gc_telemetry_and_metrics.md)
+**Prerequisites:** [Garbage Collector Telemetry & Allocation Statistics](330a2b1_gc_telemetry_and_metrics.md), [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**: Implement configurable allocation thresholds within `vm_t`; track cumulative heap allocations since the last cycle collection; automatically trigger cycle sweeps when thresholds are crossed during `vm_object_new()`; provide user-facing control APIs (`vm_gc_enable()`, `vm_gc_disable()`, `vm_gc_set_threshold()`).
-1. **Scope Boundaries**: Multi-generational nursery promotion thresholds and adaptive heap resizing heuristics are deferred to Milestone 16.
+1. **Scope Boundaries**: Keep one manually verifiable full collection path. Generational promotion belongs to the [dual-generation milestone](01be152_generational_garbage_collection.md).
 
 ______
 
@@ -32,9 +32,9 @@ ______
 
 1. **Core Systems Invariants**:
    - Re-entrancy prevention invariant: The garbage collector must never trigger recursively while a collection pass is already in progress (`is_collecting == true`).
-   - In-flight root protection invariant: If an automatic collection fires during an allocation, all partially initialized objects and temporary operands must be shielded from premature sweep.
-   - Idempotent manual control invariant: Disabling automatic collection (`vm_gc_disable()`) must strictly suppress background triggers while keeping manual collections (`vm_collect()`) fully operational.
-1. **Architectural Trade-offs**: Background automatic collection keeps heap memory footprints bounded without manual developer intervention, but introduces periodic pause times during allocations; configurable thresholds allow tests to run deterministically while supporting long-running programs.
+   - In-flight root protection invariant: Collect only at a defined safe point. All live temporary state must already be protected, and tracing must see only valid edges. If establishing protection fails, defer the trigger or fail the operation without publishing partial state.
+   - Idempotent manual control invariant: Disabling automatic collection (`vm_gc_disable()`) must strictly suppress allocation-triggered collection while keeping manual collections (`vm_collect()`) fully operational.
+1. **Architectural Trade-offs**: Allocation-triggered collection can reduce the buildup of unreachable objects and can introduce pauses in allocating code; configurable thresholds allow tests to run deterministically while supporting long-running programs.
 
 ______
 
@@ -52,21 +52,21 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   1. Add threshold fields (`uint64_t alloc_threshold`, `uint64_t allocs_since_gc`, `bool gc_auto_enabled`, `bool is_collecting`) to `vm_t` in `include/vm.h`.
-   1. Initialize default thresholds (e.g. 50 allocations) in `vm_new()` in `src/vm.c`.
-   1. Implement threshold checking and conditional collection dispatch in `vm_object_new()` in `src/vm.c`.
-   1. Expose control functions (`vm_gc_enable()`, `vm_gc_disable()`, `vm_gc_set_threshold()`) in `include/vm.h` and `src/vm.c`.
+   1. Add threshold fields (`uint64_t alloc_threshold`, `uint64_t allocs_since_gc`, `bool gc_auto_enabled`, `bool is_collecting`) to `vm_t` in `src/vm/vm.h`.
+   1. Initialize default thresholds (e.g. 50 allocations) in `vm_new()` in `src/vm/vm.c`.
+   1. Implement threshold checking and conditional collection dispatch in `vm_object_new()` in `src/vm/vm.c`.
+   1. Expose control functions (`vm_gc_enable()`, `vm_gc_disable()`, `vm_gc_set_threshold()`) in `src/vm/vm.h` and `src/vm/vm.c`.
    1. Write adversarial unit tests in `tests/test_vm.c` verifying that cyclic structures are automatically collected under allocation churn without manual `vm_collect()` calls.
 1. **File Touchpoints**:
-   1. `include/vm.h`
-   1. `src/vm.c`
+   1. `src/vm/vm.h`
+   1. `src/vm/vm.c`
    1. `tests/test_vm.c`
 
 ______
 
 ## 5. Verification & Acceptance Criteria
 
-1. **Unit & Adversarial Tests**: Create cyclic garbage in a tight loop without manual `vm_collect()` calls, asserting that the heap object count remains bounded as the automatic collector fires; test that disabling auto-GC suppresses collections.
+1. **Unit & Adversarial Tests**: Create cyclic garbage in a tight loop without manual `vm_collect()` calls, asserting that the heap object count remains bounded as the automatic collector fires; test that disabling auto-GC suppresses automatic calls while retaining manual collection. Force the threshold at an allocation with live temporary operands, and separately inject a failed allocation while a collection is pending.
 1. **Zero-Leak Guarantee**: All automatically collected cycles and surviving objects are completely accounted for, exiting cleanly with `assert(boot_all_freed())`.
 1. **Tooling Quality Gates**: `just test`, `just lint`, and `just check` pass cleanly with zero warnings under ASan/UBSan.
 

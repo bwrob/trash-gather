@@ -103,18 +103,17 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Add `OBJ_CYCLE_ITER` to `object_kind_t` in `src/object.h`.
-   - Add `cycle_iter_t` struct definition and `cycle_iter_t v_cycle_iter;` field to `object_data_t` in `src/object.h`.
-   - Declare `object_t *new_cycle_iter(vm_t *vm, object_t *sequence);` in `src/new.h`.
-   - Declare `object_t *cycle_iter_next(object_t *iter);` and `bool cycle_iter_reset(object_t *iter);` in `src/object.h`.
-   - Implement `new_cycle_iter()` in `src/new.c`, validating sequence types (`OBJ_LIST`, `OBJ_TUPLE`), incrementing sequence refcount, and registering with `vm_track_object()`.
-   - Implement `cycle_iter_next()` and `cycle_iter_reset()` in `src/object.c`.
-   - Update `object_free_payload()` in `src/object.c` to call `object_refcount_dec(obj->data.v_cycle_iter.sequence)`.
+   - Add `OBJ_CYCLE_ITER` to `object_kind_t` in `src/vm_objects/object.h`.
+   - Add `cycle_iter_t` struct definition and `cycle_iter_t v_cycle_iter;` field to `object_data_t` in `src/vm_objects/object.h`.
+   - Declare `object_t *new_cycle_iter(vm_t *vm, object_t *sequence);` in `src/vm_objects/object.h`.
+   - Declare `object_t *cycle_iter_next(object_t *iter);` and `bool cycle_iter_reset(object_t *iter);` in `src/vm_objects/object.h`.
+   - Implement `new_cycle_iter()` in `src/vm_objects/object.c`, validating sequence types (`OBJ_LIST`, `OBJ_TUPLE`), incrementing sequence refcount, and registering with `vm_track_object()`.
+   - Implement `cycle_iter_next()` and `cycle_iter_reset()` in `src/vm_objects/object.c`.
+   - Update `object_free_payload()` in `src/vm_objects/object.c` to call `object_refcount_dec(obj->data.v_cycle_iter.sequence)`.
    - Update `trace_blacken_object()` in `src/gc.c` to mark `obj->data.v_cycle_iter.sequence`.
    - Add comprehensive unit and adversarial tests in `tests/test_object.c` and `tests/test_gc.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `src/gc.c`
    - `tests/test_object.c`, `tests/test_gc.c`
 
@@ -137,7 +136,7 @@ ______
    - `just lint` (`clang-tidy`, Doxygen docstrings, and `just lint-roadmap`).
    - `just check` (all pre-commit hooks clean).
 1. **Milestone Completion & Lesson Extraction**:
-   - Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.
+   - Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

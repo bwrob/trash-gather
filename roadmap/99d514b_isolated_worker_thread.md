@@ -2,22 +2,23 @@
 
 **ID:** `99d514b`\
 **Status:** Planned\
-**Difficulty:** 1 / 5\
-**Focus:** Introduce thread-local VM context via ISO C17 `_Thread_local`, POSIX worker thread spawning (`vm_thread_spawn`, `vm_thread_join`), and parallel garbage collection across isolated execution heaps.\
-**Prerequisites:** [Hybrid Reference Counting & Cycle Collection Runtime](393f420_hybrid_gc_runtime.md)
+**Difficulty:** 2 / 5\
+**Focus:** Give each worker an isolated VM and a clear spawn, join, and cleanup contract. Keep thread primitives behind a platform boundary.\
+**Prerequisites:** [Fallible Stack and Frame Allocation Hardening](509705c_fallible_stack_and_frame_allocation.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**:
-   1. Migrate the runtime's global VM pointer from a process-wide static variable to thread-local storage (`_Thread_local static vm_t *CURRENT_VM = NULL;`), enabling each OS thread to possess an independent active VM.
+   1. Give every worker an independent current VM. Compare explicit context with thread-local storage supplied by the backend.
    2. Introduce a lightweight worker thread abstraction (`vm_thread_t`) with `vm_thread_spawn()` and `vm_thread_join()` wrapping POSIX threads (`<pthread.h>`).
    3. Implement a dedicated worker trampoline that automatically initializes a fresh `vm_t` on thread boot, runs user task callbacks, invokes `vm_free()` on thread exit, and returns computation results cleanly.
-   4. Update testing infrastructure (`vendor/bootlib/bootlib.c`) with mutex synchronization so memory tracking and leak verification (`boot_all_freed()`) remain safe under concurrent execution.
+   4. Make bootlib accounting safe under concurrent execution. Keep fault injection scoped to a worker or run fault-injection probes serially, and check global leak totals once all workers have joined.
 2. **Scope Boundaries**:
-   1. Persistent worker pools, task queues, and worker reuse are deferred to Milestone `714027a` and `c217b6d`.
-   2. Cross-thread object sharing or pointer transfer across VM heaps is strictly disallowed; worker threads execute strictly within isolated heaps.
+   1. Use POSIX as a teaching backend for thread creation and synchronization. Keep its types and build flags inside the backend so the portable C17 core remains buildable without it. Use thread-local storage only on a backend that supports it; passing VM context explicitly also meets the isolation contract.
+   2. Persistent worker pools, task queues, and worker reuse are deferred to Milestone `714027a` and `c217b6d`.
+   3. Cross-thread object sharing or pointer transfer across VM heaps is strictly disallowed; worker threads execute strictly within isolated heaps.
 
 ______
 
@@ -62,7 +63,7 @@ ______
    4. **Single-Join Ownership Invariant**: Every successfully spawned `vm_thread_t` must be joined exactly once by the coordinator thread via `vm_thread_join()` to reclaim OS thread resources and free the wrapper struct.
 
 3. **Architectural Trade-offs**:
-   1. Using `_Thread_local` provides fast, lock-free access to the current thread's VM at the cost of requiring explicit serialization or value marshaling whenever data must cross thread boundaries.
+   1. Thread-local storage gives each thread its own current-VM slot at the cost of requiring explicit serialization or value marshaling whenever data must cross thread boundaries.
 
 ______
 
@@ -79,7 +80,7 @@ ______
    4. Why can two separate threads run mark-and-sweep garbage collection concurrently without a Stop-The-World (STW) pause, provided their heaps are disjoint?
 3. **Failure Modes & Pitfalls**:
    1. Stack-use-after-return when passing thread arguments without heap allocation.
-   2. Zombie threads caused by neglected `pthread_join` calls.
+   2. Resources retained by a joinable thread whose handle is never joined or detached.
    3. Data races in global tracking allocators (`bootlib`) when multiple threads allocate simultaneously without a tracking lock.
 
 ______
@@ -87,14 +88,14 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   1. In `src/vm.c`, change `static vm_t *CURRENT_VM = NULL;` to `_Thread_local static vm_t *CURRENT_VM = NULL;`.
+   1. Establish independent VM contexts in `src/vm/vm.c` and test that each worker observes its own roots and tracked objects.
    2. In `vendor/bootlib/bootlib.c`, introduce a `pthread_mutex_t` protecting `g_allocs` tracking tables, ensuring thread-safe allocation accounting.
    3. Create `src/vm_thread.h` defining `vm_thread_t`, `vm_thread_spawn()`, and `vm_thread_join()`.
    4. Implement `src/vm_thread.c` containing the worker trampoline that initializes the local VM, runs the callback, and destroys the local VM.
-   5. Update `justfile` build and test recipes to compile and link `src/vm_thread.c` with `-pthread`.
+   5. Enable the worker and its tests only for builds with a supported backend. Keep the core build and tests independent of `-pthread`.
    6. Author adversarial tests in `tests/test_vm_thread.c` verifying concurrent allocations, parallel GC runs, and leak-free joins.
 2. **File Touchpoints**:
-   1. `src/vm.c`
+   1. `src/vm/vm.c`
    2. `src/vm_thread.h`
    3. `src/vm_thread.c`
    4. `vendor/bootlib/bootlib.c`
@@ -111,7 +112,7 @@ ______
    3. Returning scalar results, pointer payloads, and NULL from worker threads across `vm_thread_join()`.
 2. **Zero-Leak Guarantee**: All allocations (VMs, frame stacks, object stacks, thread wrappers) are verified 100% freed via `assert(boot_all_freed())`.
 3. **Tooling Quality Gates**: `just test` passes with zero leaks and clean ASan/UBSan diagnostics; `just lint` and `just check` pass.
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `lesson-extraction` skill.
+4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

@@ -3,8 +3,8 @@
 **ID:** `5895af9`\
 **Status:** Planned\
 **Difficulty:** 3 / 5\
-**Focus:** Implement an associative key-value dictionary (`dict_t`) using open addressing with linear probing, key hash caching, equality verification, and bidirectional GC key/value marking on fixed-capacity tables.\
-**Prerequisites:** [Object Hashing Protocol & Bitwise Hash Mixing](8782a4d_object_hashing_protocol.md), [Rich Comparisons & In-Place List Sorting](3f1132d_rich_comparisons_and_sorting.md), [Variadic Object Packing Constructors](5b538ed_variadic_tuple_and_list_pack.md)
+**Focus:** Implement a classic dictionary with one fixed-capacity bucket array that stores keys and values inline, using open addressing with linear probing.\
+**Prerequisites:** [Object Hashing Protocol & Bitwise Hash Mixing](8782a4d_object_hashing_protocol.md)
 
 ______
 
@@ -19,7 +19,7 @@ ______
    - Enforce bidirectional GC reachability: trace and mark both `entry->key` and `entry->value` during cycle detection and mark phases.
 1. **Scope Boundaries**:
    - Tombstone-based deletion and dynamic table growth/rehashing are deferred to Milestone `e883213_dict_tombstone_deletion_and_rehashing.md`.
-   - CPython-style split table compact dictionaries are deferred to advanced optimization milestones.
+   - Keep the classic single-array representation here and through the deletion and rehashing milestone. The [compact dictionary milestone](d3884b6_compact_dictionary_sparse_dense.md) will replace it with a sparse index and dense entries.
 
 ______
 
@@ -44,10 +44,11 @@ ______
    - Bitwise index masking:
      $$\\text{slot} = \\text{hash} \\ & \\ (\\text{capacity} - 1)$$
 1. **Core Systems Invariants**:
+   - Probe termination: Limit each lookup or insert probe to one circuit. A full table can still replace an existing value; a new key reports failure without changing the table.
    - The Python equality invariant: Two keys are considered identical if `key1 == key2` (pointer identity) OR (`hash(key1) == hash(key2)` AND `object_equal(key1, key2)`).
-   - Bidirectional GC marking: Dictionaries can participate in reference cycles (e.g., a dictionary holding a list that references the dictionary). Marking a dict must mark all occupied keys and values.
-   - Ownership transfer: Setting a key/value increments reference counts (`object_refcount_inc(key)` and `object_refcount_inc(val)`). Replacing an existing key's value decrements the old value's reference count.
-1. **Architectural Trade-offs**: Open addressing with linear probing has superior CPU cache locality compared to separate chaining (linked lists per bucket), but requires keeping load factors moderate ($\\le 0.70$) to prevent clustering.
+   - Bidirectional GC marking: Dictionaries can participate in reference cycles (e.g., a dictionary holding a list that references the dictionary). Tracing visits the keys and values of occupied entries. Reference-count release drops both owned references.
+   - Ownership: Insertion retains both references. Replacing a value keeps the stored key and acquires the incoming value before releasing the old one. A rejected operation leaves ownership unchanged.
+1. **Architectural Trade-offs**: A bucket array can improve locality. Predict how clustering affects unsuccessful lookup as the table fills.
 
 ______
 
@@ -65,24 +66,23 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Define `dict_entry_t` and `dict_t` in `src/object.h`.
-   - Add `DICT` to `object_kind_t` and `dict_t v_dict;` to `object_data_t` in `src/object.h`.
-   - Implement `new_dict` in `src/new.c`.
-   - Implement `dict_set` and `dict_get` in `src/object.c` using linear probe loop.
-   - Update `object_decref_children` and `object_free_payload` in `src/object.c` to decref and free all entries.
-   - Update `trace_blacken_object` in `src/vm.c` to mark both keys and values.
+   - Define `dict_entry_t` and `dict_t` in `src/vm_objects/object.h`.
+   - Add `DICT` to `object_kind_t` and `dict_t v_dict;` to `object_data_t` in `src/vm_objects/object.h`.
+   - Implement `new_dict` in `src/vm_objects/object.c`.
+   - Implement `dict_set` and `dict_get` in `src/vm_objects/object.c` using linear probe loop.
+   - Update `object_decref_children` and `object_free_payload` in `src/vm_objects/object.c` to decref and free all entries.
+   - Update `trace_blacken_object` in `src/vm/vm.c` to mark both keys and values.
    - Add unit tests in `tests/test_dict.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
-   - `src/vm.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
+   - `src/vm/vm.c`
    - `tests/test_dict.c`
 
 ______
 
 ## 5. Verification & Acceptance Criteria
 
-1. **Unit & Adversarial Tests**: Verify key insertion and retrieval across strings, integers, and tuples; test probe collision resolution when multiple keys hash to the same bucket; verify overwrite of existing keys; test cycle reclamation when dict references itself.
+1. **Unit & Adversarial Tests**: Verify key insertion and retrieval across strings, integers, and tuples; test colliding unequal keys, wraparound, missing keys and replacement in a full table, self-replacement, and multiple distinct keys that compare equal; test cycle reclamation when dict references itself.
 1. **Zero-Leak Guarantee**: Verify zero memory leaks via `assert(boot_all_freed())`.
 1. **Tooling Quality Gates**: `just test`, `just lint`, and `just check` pass cleanly with zero compiler warnings.
 1. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson in `lessons/`.

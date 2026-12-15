@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 3 / 5\
 **Focus:** Bridge isolated thread heaps by implementing deep-copy value marshaling and thread-synchronized result channels (futures), preventing cross-heap pointer aliasing and GC use-after-free bugs.\
-**Prerequisites:** [Shared-Nothing VM Worker Pool](c217b6d_shared_nothing_vm_worker_pool.md)
+**Prerequisites:** [Shared-Nothing VM Worker Pool](c217b6d_shared_nothing_vm_worker_pool.md), [Binary Heap Graph Serialization](402c62c_binary_heap_serialization.md)
 
 ______
 
@@ -16,7 +16,7 @@ ______
    3. Implement a thread-safe Future/Promise abstraction (`future_t`) supporting non-blocking status queries and blocking waits (`future_get`) via POSIX condition variables.
    4. Extend the VM worker pool (`vm_pool_submit_future`) to allow asynchronous task dispatch that returns a `future_t` handle for evaluating parallel jobs.
 2. **Scope Boundaries**:
-   1. Arbitrary cyclic graph serialization is deferred to Milestone `402c62c` (Binary Heap Graph Serialization). This milestone supports trees and DAGs of primitives and tuples.
+   1. Reuse the bounded record and identity rules from [Binary Heap Graph Serialization](402c62c_binary_heap_serialization.md) in memory, without temporary files. This milestone supports trees and DAGs of primitives and tuples; reject cycles.
    2. Shared-memory zero-copy IPC and network serialization are explicitly out of scope.
 
 ______
@@ -58,12 +58,12 @@ ______
 
 2. **Core Systems Invariants**:
    1. **Zero Pointer Aliasing Invariant**: No raw pointer to an `object_t` in VM A may ever be stored in a `future_t` or written to VM B's memory. All cross-thread transfers must transition through `vm_marshal_t`.
-   2. **Recipient Ownership Invariant**: Deserializing a payload into VM B allocates new objects exclusively within VM B's heap, with initial reference counts of 1 and proper registration in `vm_b->objects`.
+   2. **Recipient Ownership Invariant**: Deserializing a payload into VM B allocates new objects exclusively within VM B's heap, with each strong edge reflected in its ownership and each object registered in the receiving VM.
    3. **Single Resolution Invariant**: A `future_t` is fulfilled exactly once by the worker thread upon task completion. Subsequent reads by the coordinator return the resolved payload without re-executing.
    4. **Independent GC Safety Invariant**: Garbage collection runs on VM A or VM B at any moment without affecting in-flight futures, because intermediate marshal buffers exist entirely outside both GC heaps.
 
 3. **Architectural Trade-offs**:
-   1. Deep-copy marshaling incurs memory allocation and copy overhead compared to shared-memory pointer passing, but completely eliminates data races, lock contention, and cross-thread garbage collection synchronization pauses.
+   1. Deep-copy marshaling incurs memory allocation and copy overhead compared to shared-memory pointer passing, and avoids sharing collector-owned objects. Queue and future state still require synchronization.
 
 ______
 
@@ -114,7 +114,7 @@ ______
    4. Abandoned future cleanup: Create and immediately free an unfulfilled future, ensuring all synchronization primitives are cleanly destroyed.
 2. **Zero-Leak Guarantee**: All intermediate serialization buffers, futures, and VM objects are confirmed 100% freed via `assert(boot_all_freed())`.
 3. **Tooling Quality Gates**: `just test` (100% pass under ASan/UBSan), `just lint`, and `just check` pass with zero warnings.
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `lesson-extraction` skill.
+4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

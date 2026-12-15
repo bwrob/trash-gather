@@ -59,15 +59,14 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Define `bytes_t` in `src/object.h`: `typedef struct { size_t size; size_t capacity; uint8_t *data; } bytes_t;`.
-   - Add `BYTES` to `object_kind_t` and `bytes_t v_bytes;` to `object_data_t` in `src/object.h`.
-   - Implement constructors in `src/new.c`: `new_bytes` and `new_bytes_empty`.
-   - Implement `bytes_append`, `bytes_get`, `bytes_set`, and `bytes_to_hex` in `src/object.c`.
-   - Hook into `object_len` and `object_free_payload` in `src/object.c`.
+   - Define `bytes_t` in `src/vm_objects/object.h`: `typedef struct { size_t size; size_t capacity; uint8_t *data; } bytes_t;`.
+   - Add `BYTES` to `object_kind_t` and `bytes_t v_bytes;` to `object_data_t` in `src/vm_objects/object.h`.
+   - Implement constructors in `src/vm_objects/object.c`: `new_bytes` and `new_bytes_empty`.
+   - Implement `bytes_append`, `bytes_get`, `bytes_set`, and `bytes_to_hex` in `src/vm_objects/object.c`.
+   - Hook into `object_len` and `object_free_payload` in `src/vm_objects/object.c`.
    - Add comprehensive unit tests in `tests/test_bytes.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_bytes.c`
 
 ______

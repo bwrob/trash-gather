@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 1 / 5\
 **Focus:** Pre-allocate an immortal static cache of small integer objects (`[-128, 127]`), eliminating heap allocation churn for common numbers and introducing pointer identity semantics.\
-**Prerequisites:** [The None Immortal Singleton Object](fc1cc81_none_immortal_singleton.md)
+**Prerequisites:** [The `None` Immortal Singleton Object](fc1cc81_none_immortal_singleton.md)
 
 ______
 
@@ -56,17 +56,17 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   1. Define small integer cache bounds (`SMALL_INT_MIN = -128`, `SMALL_INT_MAX = 127`) in `include/object.h`.
-   1. Add the cache pointer array `object_t *small_ints[...]` to `vm_t` in `include/vm.h`.
-   1. Pre-allocate and initialize the 256 cached integer objects during `vm_new()` in `src/vm.c`.
-   1. Update `integer_new()` in `src/new.c` to check bounds and return the cached pointer on hits, falling back to dynamic allocation on misses.
+   1. Define small integer cache bounds (`SMALL_INT_MIN = -128`, `SMALL_INT_MAX = 127`) in `src/vm_objects/object.h`.
+   1. Add the cache pointer array `object_t *small_ints[...]` to `vm_t` in `src/vm/vm.h`.
+   1. Pre-allocate and initialize the 256 cached integer objects during `vm_new()` in `src/vm/vm.c`.
+   1. Update `integer_new()` in `src/vm_objects/object.c` to check bounds and return the cached pointer on hits, falling back to dynamic allocation on misses.
    1. Ensure `vm_free()` cleanly releases the static cache upon engine shutdown.
    1. Write unit tests in `tests/test_object.c` verifying pointer identity, out-of-bounds fresh allocation, and GC sweep survival.
 1. **File Touchpoints**:
-   1. `include/object.h`
-   1. `include/vm.h`
-   1. `src/vm.c`
-   1. `src/new.c`
+   1. `src/vm_objects/object.h`
+   1. `src/vm/vm.h`
+   1. `src/vm/vm.c`
+   1. `src/vm_objects/object.c`
    1. `tests/test_object.c`
 
 ______

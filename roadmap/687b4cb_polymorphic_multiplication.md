@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 2 / 5\
 **Focus:** Implement polymorphic binary multiplication (`multiply`) supporting numeric arithmetic (integer and float) and Python-style sequence repetition (string, list, tuple) with commutative operand ordering.\
-**Prerequisites:** [Polymorphic Sequence Length Protocol](b81f9a7_polymorphic_sequence_length.md), [Python-Style Sequence Negative Indexing](b0c1d8b_python_sequence_negative_indexing.md), [Small Integer Caching](70b20d3_small_integer_caching.md)
+**Prerequisites:** [Polymorphic Sequence Length Protocol](b81f9a7_polymorphic_sequence_length.md)
 
 ______
 
@@ -102,22 +102,22 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Declare `object_t *multiply(object_t *a, object_t *b);` in `src/object.h`.
-   - Implement `static object_t *_repeat_string(object_t *str, int count);` in `src/object.c`:
+   - Declare `object_t *multiply(object_t *a, object_t *b);` in `src/vm_objects/object.h`.
+   - Implement `static object_t *_repeat_string(object_t *str, int count);` in `src/vm_objects/object.c`:
      - Check for integer overflow and allocate `(len * count) + 1` bytes.
      - Copy string payload repeatedly using `memcpy`.
-   - Implement `static object_t *_repeat_list(object_t *list, int count);` in `src/object.c`:
+   - Implement `static object_t *_repeat_list(object_t *list, int count);` in `src/vm_objects/object.c`:
      - Allocate new `list_t` with capacity `len * count`.
      - Populate elements with `object_refcount_inc(elem)`.
      - Implement clean rollback loop on allocation failure.
-   - Implement `static object_t *_repeat_tuple(object_t *tuple, int count);` in `src/object.c`:
+   - Implement `static object_t *_repeat_tuple(object_t *tuple, int count);` in `src/vm_objects/object.c`:
      - Calculate contiguous size with overflow protection.
      - Allocate and populate with `object_refcount_inc(elem)`.
      - Implement rollback loop on failure.
-   - Implement `multiply()` in `src/object.c` with bidirectional type dispatch across scalars and sequences.
+   - Implement `multiply()` in `src/vm_objects/object.c` with bidirectional type dispatch across scalars and sequences.
    - Add unit and adversarial tests in `tests/test_object.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_object.c`
 
 ______
@@ -139,7 +139,7 @@ ______
    - `just lint` (`clang-tidy`, Doxygen docstrings, and `just lint-roadmap`).
    - `just check` (all pre-commit hooks clean).
 1. **Milestone Completion & Lesson Extraction**:
-   - Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.
+   - Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

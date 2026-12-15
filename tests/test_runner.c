@@ -31,11 +31,11 @@ static MunitSuite child_suites[] = {
     munit_suite("stack", vm_stack_tests),
     munit_suite("refcount", refcount_tests),
     munit_suite("bootlib", bootlib_tests),
-    {NULL, NULL, NULL, 0, MUNIT_SUITE_OPTION_NONE}
+    {NULL, NULL, NULL, 0, MUNIT_SUITE_OPTION_NONE},
 };
 
 static const MunitSuite master_suite = {
-    (char *)"", NULL, child_suites, 1, MUNIT_SUITE_OPTION_NONE
+    (char *)"", NULL, child_suites, 1, MUNIT_SUITE_OPTION_NONE,
 };
 
 int main(

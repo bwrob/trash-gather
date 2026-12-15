@@ -3,7 +3,7 @@
 **ID:** `e883213`\
 **Status:** Planned\
 **Difficulty:** 4 / 5\
-**Focus:** Extend the dictionary with tombstone markers for safe key deletion (`dict_del`) without breaking probe sequences, and implement dynamic table growth and full rehashing when load factor $\\alpha > 2/3$.\
+**Focus:** Extend the dictionary with tombstone markers for safe key deletion (`dict_del`) without breaking probe sequences, and rebuild or grow the classic single-array table when probe occupancy reaches the chosen threshold.\
 **Prerequisites:** [Fixed-Capacity Hash Table with Linear Probing](5895af9_hash_maps_and_dictionaries.md)
 
 ______
@@ -14,10 +14,10 @@ ______
    - Introduce entry states in `dict_entry_t`: `ENTRY_EMPTY`, `ENTRY_OCCUPIED`, and `ENTRY_TOMBSTONE` (dummy marker).
    - Implement `dict_del(object_t *dict, object_t *key)`: locate the key, decref key and value, and convert the slot to a tombstone without breaking downstream probe chains.
    - Update `dict_get` and `dict_set` to respect tombstones: lookups continue probing past tombstones, while insertions recycle the first encountered tombstone if the key is not found elsewhere.
-   - Implement dynamic capacity growth: when active entries plus tombstones exceed the threshold ($\\text{count} \\times 3 \\ge \\text{capacity} \\times 2$), allocate a new table of double capacity ($2 \\times \\text{capacity}$) and rehash all live entries, purging tombstones.
+   - Track live entries and tombstones separately. Before inserting a new key at the probe-occupancy threshold, rebuild at the same capacity when reclaiming tombstones is sufficient, or grow when live entries need room.
 1. **Scope Boundaries**:
    - Table shrinking (reducing capacity on massive deletions) is deferred to advanced dictionary optimizations.
-   - Ordered dictionaries maintaining insertion order (PEP 468) are deferred to Python collection parity milestones.
+   - Preserve the single-array layout for this milestone. Insertion order and the sparse-dense representation belong to the [compact dictionary milestone](d3884b6_compact_dictionary_sparse_dense.md). This version supplies the baseline for that comparison.
 
 ______
 
@@ -48,7 +48,7 @@ ______
 
 1. **Core Systems Invariants**:
    - Probe chain continuity: An empty slot (`ENTRY_EMPTY`) terminates a probe sequence, but a tombstone (`ENTRY_TOMBSTONE`) must never terminate a lookup probe sequence.
-   - Load factor invariant: The table must resize before the load factor reaches $100%$ ($\\alpha < 0.67$), guaranteeing that an empty slot is always reached to terminate failed lookups in finite steps.
+   - Probe occupancy counts live entries plus tombstones. Replacement does not increase occupancy. Every probe remains bounded by table capacity, even if an empty slot is unavailable.
    - Rollback safety on resize failure: If allocating the expanded table buffer fails, the existing table and its contents must remain completely intact and uncorrupted.
 1. **Architectural Trade-offs**: Tombstones solve the probe-chain interruption problem, but accumulate over time, degrading search performance until cleaned up by a rehashing pass.
 
@@ -68,14 +68,14 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Update `dict_entry_t` in `src/object.h` to replace `bool occupied` with `uint8_t state` (`ENTRY_EMPTY`, `ENTRY_OCCUPIED`, `ENTRY_TOMBSTONE`).
-   - Implement `dict_del(object_t *dict, object_t *key)` in `src/object.c`.
-   - Update `dict_get` and `dict_set` in `src/object.c` to navigate tombstones.
-   - Implement dynamic resizing helper `static bool dict_resize(object_t *dict, size_t new_capacity)` in `src/object.c`.
-   - Hook capacity check into `dict_set` to trigger `dict_resize` when $\\text{count} \\times 3 \\ge \\text{capacity} \\times 2$.
+   - Update `dict_entry_t` in `src/vm_objects/object.h` to replace `bool occupied` with `uint8_t state` (`ENTRY_EMPTY`, `ENTRY_OCCUPIED`, `ENTRY_TOMBSTONE`).
+   - Implement `dict_del(object_t *dict, object_t *key)` in `src/vm_objects/object.c`.
+   - Update `dict_get` and `dict_set` in `src/vm_objects/object.c` to navigate tombstones.
+   - Implement dynamic resizing helper `static bool dict_resize(object_t *dict, size_t new_capacity)` in `src/vm_objects/object.c`.
+   - Check projected probe occupancy before a new insertion and use checked capacity arithmetic. Verify that allocation failure keeps the old table usable.
    - Add unit tests in `tests/test_dict.c` testing deletion, collision chains across tombstones, and dynamic expansion to 1,000+ keys.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_dict.c`
 
 ______

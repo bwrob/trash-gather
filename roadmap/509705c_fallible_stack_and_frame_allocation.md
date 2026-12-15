@@ -4,7 +4,7 @@
 **Status:** Planned\
 **Difficulty:** 1 / 5\
 **Focus:** Harden the VM stack, object tracking, and execution frame allocators against memory exhaustion, ensuring fallible push operations and frame creations propagate errors without memory leaks or premature garbage collection sweeps.\
-**Prerequisites:** [The `None` Immortal Singleton Object](fc1cc81_none_immortal_singleton.md)
+**Prerequisites:** [Hybrid Reference Counting & Cycle Collection Runtime](393f420_hybrid_gc_runtime.md)
 
 ______
 
@@ -25,34 +25,9 @@ ______
 
 ## 2. Architectural Design & Invariants
 
-1. **Memory Layout & Pointer Graph**:
-   - Stack dynamic array resizing:
-
-     ```text
-     Initial / Empty:
-     stack->capacity = 0 | 8
-     stack->data     = NULL | void*[capacity]
-
-     Growth step (k -> k+1):
-     new_capacity    = capacity == 0 ? 8 : capacity * 2
-     new_data        = realloc(stack->data, new_capacity * sizeof(void *))
-     ```
-
-   - Fallible call graph:
-
-     ```text
-     object_new()       -> vm_track_object()       -> stack_push(vm->objects) [Must succeed or unwind]
-     frame_reference()  -> stack_push(frame->refs) -> object_refcount_inc()    [Symmetrical on success only]
-     trace_mark()       -> stack_push(gray_stack)  -> obj->is_marked = true   [Atomic with gray stack push]
-     ```
-
-2. **Core Systems Invariants**:
-   - **Tracked Invariant ($\mathcal{I}_{\text{track}}$)**: Every live mortal `object_t` registered in the runtime must have a valid `tracker_id` corresponding to `vm->objects->data[obj->tracker_id] == obj`. An untracked mortal object must never be returned to caller code.
-   - **Tri-Color Invariant ($\mathcal{I}_{\text{color}}$)**: An object marked `is_marked = true` must either reside on the `gray_objects` stack or have had all its referenced children traversed and marked (black). It can never be marked black if pushing to `gray_objects` fails.
-   - **Refcount Symmetrical Ownership ($\mathcal{I}_{\text{ref}}$)**: If `frame_reference_object` fails to register the reference in `frame->references`, the object refcount must not remain incremented.
-   - **Rollback Invariant ($\mathcal{I}_{\text{rollback}}$)**: If `object_new` fails during `vm_track_object`, the newly allocated `object_t` header must be immediately freed and `NULL` returned.
-3. **Architectural Trade-offs**:
-   - Propagating boolean status up from leaf functions requires return checks at every caller site, slightly increasing control flow branches in exchange for eliminating silent heap corruption.
+1. Check both capacity growth and conversion from capacity to bytes before doing the arithmetic. Keep the existing owner, size, and entries available until a replacement allocation succeeds.
+1. A mortal object is visible to callers only after registration succeeds. A frame owns exactly the references it has successfully recorded. Failed VM initialization leaves the previous VM context intact.
+1. A tracing worklist failure cannot be treated as completed marking. Abort and recover mark state or use a safe fallback before any sweep can reclaim an object whose reachability is still unknown.
 
 ______
 
@@ -74,37 +49,24 @@ ______
 
 ## 4. Implementation Steps & Touchpoints
 
-1. **Step-by-Step Execution Sequence**:
-   1. Fix `stack_push` capacity arithmetic in `src/vm/stack.c`: calculate `new_capacity = (stack->capacity == 0) ? 8 : stack->capacity * 2` with `size_t` and overflow checks.
-   2. Update `vm_track_object` to return `bool` in `src/vm/vm.h` and `src/vm/vm.c`. Ensure `tracker_id` is only assigned when the push succeeds.
-   3. Update `object_new` in `src/vm_objects/object.c`: if `vm_track_object(obj)` fails, immediately free `obj` and return `NULL`.
-   4. Update `frame_reference_object` in `src/vm/vm.c`: check `stack_push(frame->references, obj)`; only increment `object_refcount_inc(obj)` if the push succeeds, and return `bool`.
-   5. Update `trace_mark_object` in `src/vm/vm.c`: check `stack_push(gray_objects, obj)`; only set `obj->is_marked = true` if the push succeeds.
-   6. Update `vm_new_frame` in `src/vm/vm.c`: check `malloc` and `stack_new` results; roll back cleanly if either allocation fails.
-   7. Update `vm_new` in `src/vm/vm.h` and `src/vm/vm.c`: return `bool` (or check existing `CURRENT_VM`), cleanly handling allocation failures without leaking.
-2. **File Touchpoints**:
-   - `src/vm/stack.h`
-   - `src/vm/stack.c`
-   - `src/vm/vm.h`
-   - `src/vm/vm.c`
-   - `src/vm_objects/object.c`
-   - `tests/test_stack.c`
-   - `tests/test_vm.c`
-   - `tests/test_frame.c`
+1. Start with a stack insertion that fails during growth and check the existing entries. Carry the same failure contract into object tracking.
+1. Exercise failed frame creation and failed root registration separately. Verify that ownership remains unchanged at each failed step.
+1. Force the collector worklist to fail after tracing has started. Verify that no reachable object is swept and that a later clean collection can run.
+1. Use [stack operations](../src/vm/stack.c), [VM roots and tracing](../src/vm/vm.c), [object construction](../src/vm_objects/object.c), and the [VM tests](../tests/test_vm.c) as touchpoints.
 
 ______
 
 ## 5. Verification & Acceptance Criteria
 
 1. **Unit & Adversarial Tests**:
-   1. Test `stack_push` starting from `capacity = 0`, verifying graceful expansion to 8 and subsequent doublings.
+   1. Test `stack_push` starting from `capacity = 0` and a populated stack whose growth fails. Probe capacity and byte-count overflow before allocation and verify that failed growth leaves the old stack usable.
    2. Inject allocation failures via `boot_set_fail_alloc_after` during `object_new`, verifying clean rollback and zero leaks.
    3. Inject allocation failures during `frame_reference_object`, asserting refcounts remain unchanged on push failure.
-   4. Inject allocation failures during `trace()` on `stack_new(8)` and subsequent gray stack pushes, verifying no crashes or corruptions.
+   4. Inject allocation failures during `trace()` on `stack_new(8)` and subsequent gray stack pushes, verifying that reachable objects survive, incomplete marks cannot affect a later collection, and the next complete collection succeeds.
    5. Inject allocation failure during `vm_new()`, verifying no orphaned frames or object stacks leak.
 2. **Zero-Leak Guarantee**: Explicit assertion that all allocations are tracked and confirmed freed via `assert(boot_all_freed())`.
 3. **Tooling Quality Gates**: `just test` (100% pass with ASan/UBSan), `just coverage` (100.00% line coverage), `just lint` (`clang-tidy` + docstrings), `just check` (all pre-commit hooks).
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.
+4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

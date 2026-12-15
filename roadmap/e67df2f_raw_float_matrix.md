@@ -61,16 +61,15 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Define `matrix_t` in `src/object.h`: `typedef struct { size_t rows; size_t cols; float *data; } matrix_t;`.
-   - Add `MATRIX` to `object_kind_t` and `matrix_t v_matrix;` to `object_data_t` in `src/object.h`.
-   - Implement `new_matrix(size_t rows, size_t cols)` in `src/new.c`.
-   - Implement accessors `matrix_get` and `matrix_set` in `src/object.c`.
-   - Implement `matrix_add` and integrate into `object_add` in `src/object.c`.
-   - Add payload cleanup in `object_free_payload` in `src/object.c`.
+   - Define `matrix_t` in `src/vm_objects/object.h`: `typedef struct { size_t rows; size_t cols; float *data; } matrix_t;`.
+   - Add `MATRIX` to `object_kind_t` and `matrix_t v_matrix;` to `object_data_t` in `src/vm_objects/object.h`.
+   - Implement `new_matrix(size_t rows, size_t cols)` in `src/vm_objects/object.c`.
+   - Implement accessors `matrix_get` and `matrix_set` in `src/vm_objects/object.c`.
+   - Implement `matrix_add` and integrate into `object_add` in `src/vm_objects/object.c`.
+   - Add payload cleanup in `object_free_payload` in `src/vm_objects/object.c`.
    - Add unit tests in `tests/test_matrix.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
-   - `src/new.h`, `src/new.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_matrix.c`
 
 ______

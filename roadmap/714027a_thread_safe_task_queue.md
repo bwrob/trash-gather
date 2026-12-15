@@ -11,13 +11,14 @@ ______
 ## 1. Objective & Technical Scope
 
 1. **Primary Goals**:
-   1. Design and implement a bounded FIFO task queue (`task_queue_t`) in `src/task_queue.h` and `src/task_queue.c` synchronized via `pthread_mutex_t` and `pthread_cond_t`.
+   1. Design and implement a bounded FIFO task queue (`task_queue_t`) in `src/task_queue.h` and `src/task_queue.c` synchronized by a mutex and condition variables supplied by the worker backend.
    2. Support blocking push operations (`task_queue_push`) that wait when the queue is at capacity, and blocking pop operations (`task_queue_pop`) that wait when the queue is empty.
    3. Provide non-blocking and timeout polling mechanisms (`task_queue_try_pop`) for responsive worker threads.
    4. Implement a clean shutdown protocol (`task_queue_close`) utilizing `pthread_cond_broadcast` to wake all sleeping worker threads and signal queue termination without deadlocks or leaked allocations.
 2. **Scope Boundaries**:
-   1. Worker thread pool lifecycle management and task execution are deferred to Milestone `c217b6d`.
-   2. Lock-free ring buffers, work stealing, and priority scheduling are explicitly out of scope.
+   1. Reuse the worker platform boundary for synchronization. Treat the POSIX types below as backend details.
+   2. Worker thread pool lifecycle management and task execution are deferred to Milestone `c217b6d`.
+   3. Lock-free ring buffers, work stealing, and priority scheduling are explicitly out of scope.
 
 ______
 
@@ -77,7 +78,7 @@ ______
    3. Why must `pthread_cond_wait()` atomically release the associated mutex and place the calling thread to sleep? What race condition would occur if these were two separate operations?
    4. When should you use `pthread_cond_broadcast()` instead of `pthread_cond_signal()` during queue shutdown?
 3. **Failure Modes & Pitfalls**:
-   1. Missed wakeups caused by calling `pthread_cond_signal` without holding the mutex or without state modification.
+   1. Missed wakeups when the state predicate is changed without the synchronization expected by its waiters.
    2. Deadlocks caused by producer threads blocking on a full queue while consumers are dead or unnotified.
    3. Destroying a mutex or condition variable while another thread is still blocked in `pthread_cond_wait`.
 
@@ -110,7 +111,7 @@ ______
    4. Error validation: pushing to a closed queue fails gracefully returning false.
 2. **Zero-Leak Guarantee**: All allocated buffers and synchronization objects are cleanly destroyed and confirmed via `assert(boot_all_freed())`.
 3. **Tooling Quality Gates**: `just test` (100% pass under ASan/UBSan), `just lint`, and `just check` pass with zero warnings.
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `lesson-extraction` skill.
+4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update writeup and roadmap status, and generate educational lesson in `lessons/` following the `learn-extract-lesson` skill.
 
 ______
 

@@ -71,14 +71,16 @@ void object_free_payload(
 
 static void object_refcount_dec_helper(
     object_t *obj,
-    bool live_only
+    void *live_only
 )
 {
+    bool live_only_value = *(bool *)live_only;
+
     if (obj == NULL)
     {
         return;
     }
-    if (!live_only || obj->is_marked)
+    if (!live_only_value || obj->is_marked)
     {
         object_refcount_dec(obj);
     }
@@ -89,33 +91,7 @@ void object_decref_children(
     bool live_only
 )
 {
-    switch (obj->kind)
-    {
-        case INTEGER:
-        case FLOAT:
-        case STRING:
-        case NONE:
-        case INVALID:
-            break;
-        case TUPLE:
-        {
-            tuple_t *t = obj->data.v_tuple;
-            for (size_t i = 0; i < t->size; i++)
-            {
-                object_refcount_dec_helper(t->elements[i], live_only);
-            }
-            break;
-        }
-        case LIST:
-        {
-            list_t arr = obj->data.v_list;
-            for (size_t i = 0; i < arr.size; i++)
-            {
-                object_refcount_dec_helper(arr.elements[i], live_only);
-            }
-            break;
-        }
-    }
+    object_visit_children(obj, object_refcount_dec_helper, (void *)&live_only);
 }
 
 void object_free(
@@ -359,6 +335,50 @@ int64_t object_len(
             return obj->data.v_list.size;
     }
     return -3;
+}
+
+void object_visit_children(
+    object_t *obj,
+    object_visitor_t visitor,
+    void *ctx
+)
+{
+    if (obj == NULL || visitor == NULL)
+    {
+        return;
+    }
+
+    size_t size = 0;
+    object_t **children = NULL;
+
+    switch (obj->kind)
+    {
+        case INTEGER:
+        case FLOAT:
+        case STRING:
+        case NONE:
+        case INVALID:
+            return;
+        case TUPLE:
+        {
+            tuple_t *t = obj->data.v_tuple;
+            size = t->size;
+            children = t->elements;
+            break;
+        }
+        case LIST:
+        {
+            list_t arr = obj->data.v_list;
+            size = arr.size;
+            children = arr.elements;
+            break;
+        }
+    }
+
+    for (size_t i = 0; i < size; i++)
+    {
+        visitor(children[i], ctx);
+    }
 }
 
 bool object_is_immortal(

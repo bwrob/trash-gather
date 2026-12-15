@@ -136,53 +136,16 @@ void vm_trace(
     // Trace through the objects
     while (gray_objects->count > 0)
     {
-        trace_blacken_object(gray_objects, stack_pop(gray_objects));
+        trace_blacken_object(stack_pop(gray_objects), gray_objects);
     }
 
     // Clean up after ourselves :)
     stack_free(gray_objects);
 }
 
-void trace_blacken_object(
-    vm_stack_t *gray_objects,
-    object_t *obj
-)
-{
-    if (obj == NULL)
-    {
-        return;
-    }
-
-    switch (obj->kind)
-    {
-        case INTEGER:
-        case FLOAT:
-        case STRING:
-        case NONE:
-        case INVALID:
-            break;
-        case TUPLE:
-        {
-            for (size_t i = 0; i < obj->data.v_tuple->size; i++)
-            {
-                trace_mark_object(gray_objects, obj->data.v_tuple->elements[i]);
-            }
-            break;
-        }
-        case LIST:
-        {
-            for (size_t i = 0; i < obj->data.v_list.size; i++)
-            {
-                trace_mark_object(gray_objects, obj->data.v_list.elements[i]);
-            }
-            break;
-        }
-    }
-}
-
 void trace_mark_object(
-    vm_stack_t *gray_objects,
-    object_t *obj
+    object_t *obj,
+    vm_stack_t *gray_objects
 )
 {
     if (obj == NULL || obj->is_marked || object_is_immortal(obj))
@@ -194,6 +157,22 @@ void trace_mark_object(
     obj->is_marked = true;
 }
 
+static void trace_mark_object_visitor(
+    object_t *obj,
+    void *ctx
+)
+{
+    vm_stack_t *gray_objects = (vm_stack_t *)ctx;
+    trace_mark_object(obj, gray_objects);
+}
+
+void trace_blacken_object(
+    object_t *obj,
+    vm_stack_t *gray_objects
+)
+{
+    object_visit_children(obj, trace_mark_object_visitor, gray_objects);
+}
 void frame_reference_object(
     frame_t *frame,
     object_t *obj

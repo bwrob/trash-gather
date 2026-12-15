@@ -3,15 +3,15 @@
 **ID:** `bf0a981`\
 **Status:** Planned\
 **Difficulty:** 3 / 5\
-**Focus:** Serialize arbitrary objects to human-readable strings (`object_to_string()`), detecting and suppressing recursive loops for cyclic structures (`[...]`), paving the way for the interactive REPL.\
-**Prerequisites:** [Dynamic String Builder & Safe Formatting](4911b8b_dynamic_string_builder.md), [Cycle Iterator Object](586680e_cycle_iterator_object.md), [Complex Numbers & Arithmetic](212a3d8_complex_numbers.md), [Contiguous 2D Float Matrix & Elementwise Arithmetic](e67df2f_raw_float_matrix.md)
+**Focus:** Format core objects as human-readable strings (`object_to_string()`), detecting and suppressing recursive loops for cyclic structures (`[...]`), paving the way for the interactive REPL.\
+**Prerequisites:** [Dynamic String Builder & Safe Formatting](4911b8b_dynamic_string_builder.md)
 
 ______
 
 ## 1. Objective & Technical Scope
 
-1. **Primary Goals**: Implement `object_to_string(object_t *obj)` returning a dynamically allocated `char *` containing human-readable representations for all object types (`123`, `3.14`, `(1+2j)`, `"hello"`, `None`, `True`, `False`, `[1, 2, 3]`, `(1, "a")`, `<cycle_iterator at 0x...>`, `[[1.0, 2.0], [3.0, 4.0]]`).
-1. **Scope Boundaries**: Terminal colorization and ANSI syntax highlighting are deferred to Milestone 14 (Interactive REPL).
+1. **Primary Goals**: Implement `object_to_string(object_t *obj)` returning a dynamically allocated `char *` containing human-readable representations for the core scalar, list, and tuple types. Later types can extend the formatter as they are introduced.
+1. **Scope Boundaries**: Terminal colorization and an interchange format are outside this exercise.
 
 ______
 
@@ -53,13 +53,13 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
-   - Implement a simple string builder helper `str_builder_t` in `src/object.c` (or a dedicated helper module).
+   - Reuse the builder from [Dynamic String Builder & Safe Formatting](4911b8b_dynamic_string_builder.md).
    - Implement cycle-tracking stack `vm_stack_t *visiting` to record objects currently in the active print recursion chain.
-   - Implement recursive formatter `object_format_recursive(object_t *obj, str_builder_t *sb, vm_stack_t *visiting)` in `src/object.c`.
-   - Implement public API `char *object_to_string(object_t *obj)` and `void object_print(object_t *obj)` in `src/object.h` and `src/object.c`.
+   - Implement recursive formatter `object_format_recursive(object_t *obj, str_builder_t *sb, vm_stack_t *visiting)` in `src/vm_objects/object.c`.
+   - Implement public API `char *object_to_string(object_t *obj)` and `void object_print(object_t *obj)` in `src/vm_objects/object.h` and `src/vm_objects/object.c`.
    - Write comprehensive unit tests in `tests/test_object.c`.
 1. **File Touchpoints**:
-   - `src/object.h`, `src/object.c`
+   - `src/vm_objects/object.h`, `src/vm_objects/object.c`
    - `tests/test_object.c`
 
 ______

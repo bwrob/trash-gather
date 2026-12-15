@@ -15,7 +15,7 @@ export CPP_STD := "c++17"
 # C Compiler & Build Tooling
 
 CC := "gcc"
-CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
+CFLAGS := "-Wall -Wextra -Wswitch -Wshadow -Wstrict-prototypes -Werror -std=" + C_STD + " -g -fsanitize=address,undefined -fno-sanitize-recover=all -Iinclude " + SRC_INCS + "-isystem vendor/munit -isystem vendor/bootlib"
 SRC_CFLAGS := CFLAGS + " -Wpedantic"
 COV_FLAGS := CFLAGS + " --coverage"
 SRC_COV_FLAGS := SRC_CFLAGS + " --coverage"
@@ -115,7 +115,7 @@ watch:
 leaks: test-build
     leaks --atExit -- ./{{ BIN_DIR }}/test_runner
 
-# Measure line coverage using gcov / llvm-cov
+# Require complete line coverage for all runtime translation units
 coverage: mkdir-bin
     @rm -f {{ BIN_DIR }}/*.gcda {{ BIN_DIR }}/*.gcno
     {{ CC }} {{ CFLAGS }} -Wno-error -Wno-shadow -c vendor/munit/munit.c -o {{ BIN_DIR }}/munit.o
@@ -130,19 +130,8 @@ coverage: mkdir-bin
         {{ CC }} {{ COV_FLAGS }} -include bootlib.h -c "$f" -o "{{ BIN_DIR }}/${base}.o"; \
     done
     {{ CC }} {{ COV_FLAGS }} {{ BIN_DIR }}/bootlib.o {{ SRC_OBJS }} {{ BIN_DIR }}/munit.o {{ TEST_OBJS }} {{ BIN_DIR }}/test_runner.o -o {{ BIN_DIR }}/cov_runner
-    ./{{ BIN_DIR }}/cov_runner > /dev/null
-    @set -e; \
-    if command -v xcrun >/dev/null 2>&1; then \
-        GCOV_OUT=$(xcrun llvm-cov gcov {{ SRC_OBJS }}); \
-    else \
-        GCOV_OUT=$(gcov {{ SRC_OBJS }}); \
-    fi; \
-    printf '%s\n' "$GCOV_OUT"; \
-    rm -f *.gcov; \
-    if printf '%s\n' "$GCOV_OUT" | grep -E '^Lines executed:' | grep -vq '100\.00%'; then \
-        echo "ERROR: Line coverage is below 100.00%!"; \
-        exit 1; \
-    fi
+    TRASH_GATHER_TEST_RUNNER={{ BIN_DIR }}/cov_runner uv run python scripts/run_tests.py
+    uv run python scripts/check_coverage.py
 
 # Build the main sandbox executable
 build: src-objs
@@ -152,6 +141,11 @@ build: src-objs
 # Run the main sandbox executable
 run: build
     ./{{ BIN_DIR }}/main_app
+
+# Exercise the standalone demo and verify its bootlib leak check
+smoke: build
+    @output=$(./{{ BIN_DIR }}/main_app) || exit $?; printf '%s\n' "$output"; \
+        printf '%s\n' "$output" | grep -Fxq 'All memory cleanly freed!'
 
 # Remove build artifacts and temporary files
 clean:
@@ -223,16 +217,16 @@ format-py:
 lint-docs:
     uv run python scripts/lint_docstrings.py {{ DOC_LINT_DIRS }}
 
-# Check C sources and tests for compiler warnings with -Werror (fast syntax-only pass)
+# Check C sources, bootlib, and tests for compiler warnings with -Werror (fast syntax-only pass)
 lint-c-warnings:
     {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -fsyntax-only $(find src -name '*.c')
-    {{ CC }} {{ CFLAGS }} -include bootlib.h -fsyntax-only $(find tests -name '*.c')
+    {{ CC }} {{ CFLAGS }} -include bootlib.h -fsyntax-only vendor/bootlib/bootlib.c $(find tests -name '*.c')
 
-# Run static analysis on C source files using clang-tidy
+# Run static analysis on C source files, bootlib, and tests using clang-tidy
 lint-c:
-    clang-tidy $(find src -name '*.c') -- -std={{ C_STD }} -Iinclude {{ SRC_INCS }} -Ivendor/munit -Ivendor/bootlib -include bootlib.h
+    clang-tidy $(find src -name '*.c') vendor/bootlib/bootlib.c $(find tests -name '*.c') -- -std={{ C_STD }} -Iinclude {{ SRC_INCS }} -Ivendor/munit -Ivendor/bootlib -include bootlib.h
 
-# Update Mermaid DAG in roadmap/README.md with transitive reduction
+# Synchronize the roadmap index and Mermaid dependency graph
 update-dag:
     uv run python scripts/generate_roadmap_dag.py
 
@@ -255,11 +249,12 @@ lint-headers-standalone:
 
 # Validate roadmap milestone hash IDs, DAG consistency, and markdown links
 lint-roadmap:
+    uv run --directory scripts python -m unittest -q test_roadmap
     uv run python scripts/lint_roadmap.py
 
 # Scaffold a new roadmap milestone writeup from template
 new-milestone slug title="" difficulty="3":
-    uv run python scripts/new_milestone.py {{ slug }} "{{ title }}" --difficulty {{ difficulty }}
+    uv run python scripts/new_milestone.py --difficulty {{ quote(difficulty) }} -- {{ quote(slug) }} {{ quote(title) }}
 
 # Validate parity between resources directory and references.bib
 lint-resources:
@@ -267,11 +262,11 @@ lint-resources:
 
 # Search Library Genesis for a book not yet in resources/
 libgen-search query limit="5":
-    uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py search "{{ query }}" --limit {{ limit }}
+    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py search "{{ query }}" --limit {{ limit }}
 
 # Download a new book to resources/ and register it in resources/references.bib
 libgen-download query format="pdf":
-    uv run python .agents/skills/libgen-resource/scripts/libgen_fetch.py download "{{ query }}" --preferred-format {{ format }}
+    uv run python .agents/skills/research-libgen/scripts/libgen_fetch.py download "{{ query }}" --preferred-format {{ format }}
 
 # Index textbooks in resources/ into local LanceDB vector database
 rag-index book="":
@@ -325,7 +320,7 @@ bench-build: bench-objs
 bench: bench-build
     ./{{ BIN_DIR }}/bench_runner
 
-# Run all prek hooks manually across all files
+# Run read-only prek checks across all tracked files
 check:
     uv run prek run --all-files
 
