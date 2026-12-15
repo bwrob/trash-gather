@@ -26,6 +26,7 @@
  * @param name Function name for the test.
  * @param block Code block executing the test assertions.
  */
+/* NOLINTBEGIN(bugprone-macro-parentheses) */
 #define munit_case(type, name, block)                                                  \
     static MunitResult name(const MunitParameter params[], void *user_data_or_fixture) \
     {                                                                                  \
@@ -33,6 +34,7 @@
         (void)user_data_or_fixture;                                                    \
         block return MUNIT_OK;                                                         \
     }
+/* NOLINTEND(bugprone-macro-parentheses) */
 
 /**
  * @brief Register a named µnit test case.

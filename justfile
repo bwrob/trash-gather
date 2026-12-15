@@ -223,14 +223,14 @@ format-py:
 lint-docs:
     uv run python scripts/lint_docstrings.py {{ DOC_LINT_DIRS }}
 
-# Check C sources and tests for compiler warnings with -Werror (fast syntax-only pass)
+# Check C sources, bootlib, and tests for compiler warnings with -Werror (fast syntax-only pass)
 lint-c-warnings:
     {{ CC }} {{ SRC_CFLAGS }} -include bootlib.h -fsyntax-only $(find src -name '*.c')
-    {{ CC }} {{ CFLAGS }} -include bootlib.h -fsyntax-only $(find tests -name '*.c')
+    {{ CC }} {{ CFLAGS }} -include bootlib.h -fsyntax-only vendor/bootlib/bootlib.c $(find tests -name '*.c')
 
-# Run static analysis on C source files using clang-tidy
+# Run static analysis on C source files, bootlib, and tests using clang-tidy
 lint-c:
-    clang-tidy $(find src -name '*.c') -- -std={{ C_STD }} -Iinclude {{ SRC_INCS }} -Ivendor/munit -Ivendor/bootlib -include bootlib.h
+    clang-tidy $(find src -name '*.c') vendor/bootlib/bootlib.c $(find tests -name '*.c') -- -std={{ C_STD }} -Iinclude {{ SRC_INCS }} -Ivendor/munit -Ivendor/bootlib -include bootlib.h
 
 # Update Mermaid DAG in roadmap/README.md with transitive reduction
 update-dag:

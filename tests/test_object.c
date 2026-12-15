@@ -609,6 +609,147 @@ munit_case(
     }
 );
 
+/**
+ * @brief Recording context for adversarial tests of object_visit_children.
+ */
+typedef struct
+{
+    size_t count;
+    object_t *visited[8];
+} visit_record_t;
+
+/**
+ * @brief Visitor callback that records every visited child pointer and count.
+ *
+ * @param child The visited child object pointer (may be NULL for sparse lists).
+ * @param ctx Pointer to a visit_record_t accumulator.
+ */
+static void record_child_visitor(
+    object_t *child,
+    void *ctx
+)
+{
+    visit_record_t *rec = (visit_record_t *)ctx;
+    if (rec->count < 8)
+    {
+        rec->visited[rec->count] = child;
+    }
+    rec->count++;
+}
+
+/**
+ * @brief No-op visitor callback that accepts a NULL context pointer.
+ *
+ * @param child The visited child object pointer.
+ * @param ctx Unused opaque context pointer.
+ */
+static void noop_visitor(
+    object_t *child,
+    void *ctx
+)
+{
+    (void)child;
+    (void)ctx;
+}
+
+/**
+ * @brief Adversarial test: object_visit_children and object_decref_children
+ * safely handle NULL objects, NULL visitors, empty containers, and all
+ * non-container object kinds without invoking the callback.
+ */
+munit_case(
+    RUN,
+    test_visit_children_null_and_non_containers,
+    {
+        vm_new();
+
+        visit_record_t rec = {.count = 0};
+        object_t *i_obj = integer_new(42);
+        object_t *f_obj = float_new(3.14f);
+        object_t *s_obj = string_new("leaf");
+        object_t *n_obj = none_get();
+        object_t *empty_list = list_new(0);
+        object_t *empty_tuple = tuple_new_0();
+        object_t *non_empty_list = list_new(2);
+        list_set(non_empty_list, 0, i_obj);
+
+        object_t invalid_obj = {.kind = INVALID};
+
+        // NULL object and/or NULL visitor guards
+        object_visit_children(NULL, record_child_visitor, &rec);
+        object_visit_children(non_empty_list, NULL, &rec);
+        object_visit_children(NULL, NULL, NULL);
+        object_decref_children(NULL, false);
+        object_decref_children(NULL, true);
+        assert_size(rec.count, ==, 0, "NULL guards must never invoke visitor");
+
+        // Non-containers and empty containers must yield zero visits
+        object_visit_children(i_obj, record_child_visitor, &rec);
+        object_visit_children(f_obj, record_child_visitor, &rec);
+        object_visit_children(s_obj, record_child_visitor, &rec);
+        object_visit_children(n_obj, record_child_visitor, &rec);
+        object_visit_children(&invalid_obj, record_child_visitor, &rec);
+        object_visit_children(empty_list, record_child_visitor, &rec);
+        object_visit_children(empty_tuple, record_child_visitor, &rec);
+        assert_size(rec.count, ==, 0, "leaf/empty objects must yield 0 visits");
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: object_visit_children visits tuple elements, sparse
+ * list slots (including NULLs), cyclic self-references, and accepts NULL ctx.
+ */
+munit_case(
+    RUN,
+    test_visit_children_containers_and_sparse_list,
+    {
+        vm_new();
+
+        object_t *a = integer_new(1);
+        object_t *b = integer_new(2);
+        object_t *c = integer_new(3);
+
+        // Tuple traversal preserves exact order and child pointers
+        object_t *tup = tuple_new_3(a, b, c);
+        visit_record_t tup_rec = {.count = 0};
+        object_visit_children(tup, record_child_visitor, &tup_rec);
+        assert_size(tup_rec.count, ==, 3, "tuple must visit all 3 elements");
+        assert_ptr_equal(tup_rec.visited[0], a);
+        assert_ptr_equal(tup_rec.visited[1], b);
+        assert_ptr_equal(tup_rec.visited[2], c);
+
+        // Sparse list traversal visits both populated and NULL slots in order
+        object_t *sparse = list_new(4);
+        list_set(sparse, 0, a);
+        list_set(sparse, 2, c);
+        visit_record_t list_rec = {.count = 0};
+        object_visit_children(sparse, record_child_visitor, &list_rec);
+        assert_size(list_rec.count, ==, 4, "sparse list must visit all 4 slots");
+        assert_ptr_equal(list_rec.visited[0], a);
+        assert_null(list_rec.visited[1]);
+        assert_ptr_equal(list_rec.visited[2], c);
+        assert_null(list_rec.visited[3]);
+
+        // Self-referential list visits direct child once without recursing
+        object_t *cyclic = list_new(1);
+        list_set(cyclic, 0, cyclic);
+        visit_record_t cyc_rec = {.count = 0};
+        object_visit_children(cyclic, record_child_visitor, &cyc_rec);
+        assert_size(cyc_rec.count, ==, 1, "cyclic list must visit self once");
+        assert_ptr_equal(cyc_rec.visited[0], cyclic);
+
+        // NULL ctx is permitted when visitor does not dereference ctx
+        object_visit_children(tup, noop_visitor, NULL);
+        object_visit_children(sparse, noop_visitor, NULL);
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest object_tests[] = {
     munit_test("/field_exists", test_field_exists),
     munit_test("/marked_is_false", test_marked_is_false),
@@ -633,5 +774,13 @@ MunitTest object_tests[] = {
     munit_test("/len_deep_and_large", test_object_len_deep_and_large_sequences),
     munit_test("/object_is_immortal_predicate", test_object_is_immortal_predicate),
     munit_test("/alloc_failures", test_alloc_failures),
+    munit_test(
+        "/visit_children_null_and_non_containers",
+        test_visit_children_null_and_non_containers
+    ),
+    munit_test(
+        "/visit_children_containers_and_sparse_list",
+        test_visit_children_containers_and_sparse_list
+    ),
     munit_null_test,
 };

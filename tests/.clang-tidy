@@ -1,0 +1,7 @@
+InheritParentConfig: true
+Checks: '
+  -readability-function-cognitive-complexity,
+  -readability-uppercase-literal-suffix,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -performance-no-int-to-ptr
+'

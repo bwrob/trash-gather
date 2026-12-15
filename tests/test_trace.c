@@ -196,7 +196,7 @@ munit_case(
         assert_not_null(obj, "must allocate object");
 
         obj->is_marked = true;
-        trace_mark_object(gray_objects, obj);
+        trace_mark_object(obj, gray_objects);
 
         assert_size(
             gray_objects->count, ==, 0, "already-marked objects must not be pushed"
@@ -277,8 +277,8 @@ munit_case(
         vm_new();
         vm_stack_t *gray_objects = stack_new(8);
 
-        trace_blacken_object(gray_objects, NULL);
-        trace_mark_object(gray_objects, NULL);
+        trace_blacken_object(NULL, gray_objects);
+        trace_mark_object(NULL, gray_objects);
         assert_size(gray_objects->count, ==, 0);
 
         stack_free(gray_objects);

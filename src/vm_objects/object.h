@@ -40,6 +40,8 @@ struct Object
     object_data_t data;
 };
 
+typedef void (*object_visitor_t)(object_t *obj, void*  ctx);
+
 // Memory managment
 
 void object_refcount_inc(
@@ -100,4 +102,9 @@ object_t *object_add(
 );
 int64_t object_len(
     const object_t *obj
+);
+void object_visit_children(
+    object_t *obj,
+    object_visitor_t visitor,
+    void *ctx
 );
