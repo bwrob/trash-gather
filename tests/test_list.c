@@ -553,6 +553,28 @@ munit_case(
     }
 );
 
+/**
+ * @brief Adversarial test: list_add rejects NULL and non-LIST operands cleanly.
+ */
+munit_case(
+    RUN,
+    test_list_add_rejects_invalid_inputs,
+    {
+        vm_new();
+        object_t *list = list_new(1);
+        object_t *num = integer_new(7);
+
+        assert_null(list_add(NULL, list));
+        assert_null(list_add(list, NULL));
+        assert_null(list_add(NULL, NULL));
+        assert_null(list_add(num, list));
+        assert_null(list_add(list, num));
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest list_tests[] = {
     munit_test("/list_object", test_list_object),
     munit_test("/list_empty", test_list_empty),
@@ -566,6 +588,7 @@ MunitTest list_tests[] = {
     munit_test("/list_get_outside", test_list_get_outside_bounds),
     munit_test("/list_get_invalid", test_list_get_rejects_invalid_inputs),
     munit_test("/list_add", test_list_add),
+    munit_test("/list_add_invalid", test_list_add_rejects_invalid_inputs),
     munit_test("/list_add_alloc_failure", test_list_add_alloc_failure),
     munit_test("/list_add_sparse_nulls", test_list_add_sparse_nulls),
     munit_test("/len_lists", test_object_len_lists),

@@ -13,18 +13,22 @@ typedef struct
 object_t *tuple_new_0(
     void
 );
+
 object_t *tuple_new_1(
     object_t *x
 );
+
 object_t *tuple_new_2(
     object_t *x,
     object_t *y
 );
+
 object_t *tuple_new_3(
     object_t *x,
     object_t *y,
     object_t *z
 );
+
 object_t *tuple_new(
     object_t **objects,
     size_t size

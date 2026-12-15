@@ -18,7 +18,7 @@
  * @param s Target stack instance.
  */
 static void scary_double_push(
-    vm_stack_t *s
+    ptr_stack_t *s
 )
 {
     stack_push(s, (void *)(uintptr_t)1337);
@@ -33,7 +33,7 @@ static void scary_double_push(
  * @param s Target stack instance.
  */
 static void stack_push_multiple_types(
-    vm_stack_t *s
+    ptr_stack_t *s
 )
 {
     float *f = malloc(sizeof(float));
@@ -52,7 +52,7 @@ munit_case(
     RUN,
     create_stack_small,
     {
-        vm_stack_t *s = stack_new(3);
+        ptr_stack_t *s = stack_new(3);
         assert_int(s->capacity, ==, 3, "Sets capacity to 3");
         assert_int(s->count, ==, 0, "No elements in the stack yet");
         assert_ptr_not_null(s->data, "Allocates the stack data");
@@ -69,7 +69,7 @@ munit_case(
     RUN,
     create_stack_zero_capacity,
     {
-        vm_stack_t *s = stack_new(0);
+        ptr_stack_t *s = stack_new(0);
         assert_null(s);
         assert_null(stack_new(SIZE_MAX));
         assert(boot_all_freed());
@@ -83,7 +83,7 @@ munit_case(
     SUBMIT,
     create_stack_large,
     {
-        vm_stack_t *s = stack_new(100);
+        ptr_stack_t *s = stack_new(100);
         assert_int(s->capacity, ==, 100, "Sets capacity to 100");
         assert_int(s->count, ==, 0, "No elements in the stack yet");
         assert_ptr_not_null(s->data, "Allocates the stack data");
@@ -102,12 +102,12 @@ munit_case(
     create_stack_allocation_size,
     {
         size_t capacity = 5;
-        vm_stack_t *s = stack_new(capacity);
+        ptr_stack_t *s = stack_new(capacity);
         assert_int(s->capacity, ==, capacity, "Sets capacity to 5");
         assert_int(s->count, ==, 0, "No elements in the stack yet");
         assert_ptr_not_null(s->data, "Allocates the stack data");
         assert_size(
-            boot_alloc_size(), ==, sizeof(vm_stack_t) + (capacity * sizeof(void *)),
+            boot_alloc_size(), ==, sizeof(ptr_stack_t) + (capacity * sizeof(void *)),
             "Allocates memory for one stack and the stack data"
         );
 
@@ -123,7 +123,7 @@ munit_case(
     RUN,
     push_stack,
     {
-        vm_stack_t *s = stack_new(2);
+        ptr_stack_t *s = stack_new(2);
         assert_ptr_not_null(s, "Must allocate a new stack");
 
         assert_int(s->capacity, ==, 2, "Sets capacity to 2");
@@ -151,7 +151,7 @@ munit_case(
     RUN,
     push_double_capacity,
     {
-        vm_stack_t *s = stack_new(2);
+        ptr_stack_t *s = stack_new(2);
         assert_ptr_not_null(s, "Must allocate a new stack");
 
         assert_int(s->capacity, ==, 2, "Sets capacity to 2");
@@ -207,7 +207,7 @@ munit_case(
     SUBMIT,
     push_multiple_values,
     {
-        vm_stack_t *s = stack_new(2);
+        ptr_stack_t *s = stack_new(2);
         assert_ptr_not_null(s, "Must allocate a new stack");
 
         int one = 1;
@@ -236,7 +236,7 @@ munit_case(
     RUN,
     pop_stack,
     {
-        vm_stack_t *s = stack_new(2);
+        ptr_stack_t *s = stack_new(2);
         assert_ptr_not_null(s, "Must allocate a new stack");
 
         assert_int(s->capacity, ==, 2, "Sets capacity to 2");
@@ -281,7 +281,7 @@ munit_case(
     SUBMIT,
     pop_stack_empty,
     {
-        vm_stack_t *s = stack_new(2);
+        ptr_stack_t *s = stack_new(2);
         assert_ptr_not_null(s, "Must allocate a new stack");
 
         assert_int(s->capacity, ==, 2, "Sets capacity to 2");
@@ -303,7 +303,7 @@ munit_case(
     RUN,
     heterogenous_stack,
     {
-        vm_stack_t *s = stack_new(2);
+        ptr_stack_t *s = stack_new(2);
         assert_ptr_not_null(s, "Must allocate a new stack");
 
         scary_double_push(s);
@@ -328,7 +328,7 @@ munit_case(
     RUN,
     multiple_types_stack,
     {
-        vm_stack_t *s = stack_new(4);
+        ptr_stack_t *s = stack_new(4);
         assert_ptr_not_null(s, "Must allocate a new stack");
 
         stack_push_multiple_types(s);
@@ -384,7 +384,7 @@ munit_case(
     RUN,
     test_stack_push_realloc_failure,
     {
-        vm_stack_t *s = stack_new(1);
+        ptr_stack_t *s = stack_new(1);
         assert_true(stack_push(s, (void *)(uintptr_t)1));
 
         // Next push triggers realloc(s->data, 2 * sizeof(void *))
@@ -397,7 +397,7 @@ munit_case(
     }
 );
 
-MunitTest vm_stack_tests[] = {
+MunitTest ptr_stack_tests[] = {
     munit_test("/create_zero_capacity", create_stack_zero_capacity),
     munit_test("/create_small", create_stack_small),
     munit_test("/create_large", create_stack_large),

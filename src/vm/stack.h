@@ -4,28 +4,29 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-typedef struct Stack
+typedef struct PtrStack
 {
     size_t count;
     size_t capacity;
     void **data;
-} vm_stack_t;
+} ptr_stack_t;
 
-vm_stack_t *stack_new(
+ptr_stack_t *stack_new(
     size_t capacity
 );
 
 bool stack_push(
-    vm_stack_t *stack,
+    ptr_stack_t *stack,
     void *obj
 );
 void *stack_pop(
-    vm_stack_t *stack
+    ptr_stack_t *stack
 );
 
 void stack_free(
-    vm_stack_t *stack
+    ptr_stack_t *stack
 );
+
 void stack_remove_nulls(
-    vm_stack_t *stack
+    ptr_stack_t *stack
 );

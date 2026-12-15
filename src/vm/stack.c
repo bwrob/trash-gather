@@ -5,7 +5,7 @@
 #include <stdio.h>
 
 bool stack_push(
-    vm_stack_t *stack,
+    ptr_stack_t *stack,
     void *obj
 )
 {
@@ -23,19 +23,21 @@ bool stack_push(
         stack->data = new_data;
         stack->capacity = new_capacity;
     }
+
     stack->data[stack->count] = obj;
     stack->count++;
     return true;
 }
 
 void *stack_pop(
-    vm_stack_t *stack
+    ptr_stack_t *stack
 )
 {
     if (stack->count == 0)
     {
         return NULL;
     }
+
     stack->count--;
     void *item = stack->data[stack->count];
     stack->data[stack->count] = NULL;
@@ -43,7 +45,7 @@ void *stack_pop(
 }
 
 void stack_free(
-    vm_stack_t *stack
+    ptr_stack_t *stack
 )
 {
     if (stack == NULL)
@@ -54,11 +56,12 @@ void stack_free(
     {
         free(stack->data);
     }
+
     free(stack);
 }
 
 void stack_remove_nulls(
-    vm_stack_t *stack
+    ptr_stack_t *stack
 )
 {
     size_t new_count = 0;
@@ -79,7 +82,7 @@ void stack_remove_nulls(
     }
 }
 
-vm_stack_t *stack_new(
+ptr_stack_t *stack_new(
     size_t capacity
 )
 {
@@ -88,7 +91,7 @@ vm_stack_t *stack_new(
         return NULL;
     }
 
-    vm_stack_t *stack = malloc(sizeof(vm_stack_t));
+    ptr_stack_t *stack = malloc(sizeof(ptr_stack_t));
     if (stack == NULL)
     {
         return NULL;

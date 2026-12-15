@@ -4,11 +4,21 @@
 #include "vm/vm.h"
 #include "vm_objects/object.h"
 
+#include <stdbool.h>
+#include <stdint.h>
+
+static bool tuple_size_allowed(
+    size_t size
+)
+{
+    return size < (SIZE_MAX - sizeof(tuple_t *)) / sizeof(object_t *);
+}
+
 static object_t *tuple_new_obj(
     size_t tuple_size
 )
 {
-    tuple_t *tuple = malloc(sizeof(*tuple) + (tuple_size * sizeof(tuple->elements[0])));
+    tuple_t *tuple = malloc(sizeof(*tuple) + (tuple_size * sizeof(object_t *)));
     if (tuple == NULL)
     {
         return NULL;
@@ -24,6 +34,7 @@ static object_t *tuple_new_obj(
     tuple->size = tuple_size;
     obj->kind = TUPLE;
     obj->data.v_tuple = tuple;
+
     return obj;
 }
 
@@ -47,6 +58,7 @@ object_t *create_empty_tuple_singleton(
     tuple->size = 0;
     obj->kind = TUPLE;
     obj->data.v_tuple = tuple;
+
     return obj;
 }
 
@@ -97,6 +109,12 @@ object_t *tuple_new(
     {
         return NULL;
     }
+    // Check size condition to fail fast.
+    if (!tuple_size_allowed(size))
+    {
+        return NULL;
+    }
+
     for (size_t i = 0; i < size; i++)
     {
         if (objects[i] == NULL)
@@ -124,8 +142,18 @@ object_t *tuple_add(
     object_t *b
 )
 {
+    if (a == NULL || b == NULL)
+    {
+        return NULL;
+    }
+    if (a->kind != TUPLE || b->kind != TUPLE)
+    {
+        return NULL;
+    }
+
     size_t a_len = a->data.v_tuple->size;
     size_t b_len = b->data.v_tuple->size;
+
     if (a_len != b_len)
     {
         return NULL;
