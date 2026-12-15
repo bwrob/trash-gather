@@ -24,6 +24,7 @@ ______
    - Every element occupies a valid slot and unused storage adds no logical elements.
    - Successful append or insert gives the list its own reference to the item. A successful pop transfers the list's reference to the caller.
    - If growth fails, preserve the list's length, order, and ownership and leave all existing storage reachable.
+   - Verify that both the new element capacity and its byte size fit in `size_t` before using them. Publish the new buffer and capacity only after growth succeeds.
 1. **Design choices**: Sketch how to represent logical length and allocated space. Decide when to reserve more space and how to keep successful and failed mutations observable through the same list handle.
 
 ______
@@ -56,7 +57,7 @@ ______
 
 ## 5. Verification & Acceptance Criteria
 
-1. **Unit & Adversarial Tests**: Verify appends from empty list up to 1,000 elements; test mid-list insertion and deletion with exact order checks; simulate allocation failure during capacity growth; test invalid index popping.
+1. **Unit & Adversarial Tests**: Verify appends from empty list up to 1,000 elements, mid-list order, and invalid index popping. Probe growth arithmetic near `SIZE_MAX` without attempting a huge allocation. Inject a growth failure and verify the original buffer, size, capacity, and live references remain usable.
 1. **Zero-Leak Guarantee**: Verify full deallocation of grown dynamic lists via `assert(boot_all_freed())`.
 1. **Tooling Quality Gates**: `just test`, `just lint`, and `just check` pass cleanly with zero warnings.
 1. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson in `lessons/`.

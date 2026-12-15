@@ -40,6 +40,7 @@ ______
 ## 4. Tooling & Conventions
 
 - **Skill discovery**: Project workflows live in `.agents/skills/<name>/SKILL.md`. Use the client's skill loader if available. Otherwise, open the relevant `SKILL.md` before starting and resolve its supporting links from that file's directory.
+- **Learning a technique**: Use [`technique-to-roadmap`](.agents/skills/technique-to-roadmap/SKILL.md) to identify and explain a C technique, propose a small roadmap exercise, and wait for approval before editing the roadmap.
 - **Additional skills**: Use [`roadmap-milestone`](.agents/skills/roadmap-milestone/SKILL.md) for roadmap changes, [`performance-benchmarking`](.agents/skills/performance-benchmarking/SKILL.md) for benchmarks, and [`libgen-resource`](.agents/skills/libgen-resource/SKILL.md) when adding literature missing from the bibliography.
 - **Commands**: Run `just --list` for the authoritative command list. Key gates include `just test`, `just coverage`, `just smoke`, `just lint`, `just check`, and `just bench-build`.
 - **CLI Utilities**: Use `just struct-layout`, `just godbolt`, `just cpython-view`, and `just cpython-search` on demand. For literature, use [`literature-rag`](resources/README.md#model-context-protocol-mcp-integration) if connected, or run `just rag-search "<query>"` from the repository root.

@@ -25,7 +25,7 @@ ______
 
 ## 2. Architectural Design & Invariants
 
-1. If stack growth fails, preserve the current backing storage, size, and entries. Choose checked size arithmetic and a valid initial capacity.
+1. Check both capacity growth and conversion from capacity to bytes before doing the arithmetic. Keep the existing owner, size, and entries available until a replacement allocation succeeds.
 1. A mortal object is visible to callers only after registration succeeds. A frame owns exactly the references it has successfully recorded. Failed VM initialization leaves the previous VM context intact.
 1. A tracing worklist failure cannot be treated as completed marking. Abort and recover mark state or use a safe fallback before any sweep can reclaim an object whose reachability is still unknown.
 
@@ -59,7 +59,7 @@ ______
 ## 5. Verification & Acceptance Criteria
 
 1. **Unit & Adversarial Tests**:
-   1. Test `stack_push` starting from `capacity = 0`, verifying successful checked growth and preservation of old state on failure.
+   1. Test `stack_push` starting from `capacity = 0` and a populated stack whose growth fails. Probe capacity and byte-count overflow before allocation and verify that failed growth leaves the old stack usable.
    2. Inject allocation failures via `boot_set_fail_alloc_after` during `object_new`, verifying clean rollback and zero leaks.
    3. Inject allocation failures during `frame_reference_object`, asserting refcounts remain unchanged on push failure.
    4. Inject allocation failures during `trace()` on `stack_new(8)` and subsequent gray stack pushes, verifying that reachable objects survive, incomplete marks cannot affect a later collection, and the next complete collection succeeds.

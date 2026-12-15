@@ -35,18 +35,13 @@ ______
                          0x04        0x02         0x01
      ```
 
-   - Struct padding comparison:
-
-     ```text
-     Before: [bool 1B][pad 7B][refcount 8B][tracker_id 8B][kind 4B][pad 4B][data 16B] = 48 Bytes
-     After:  [flags 2B][kind 2B][pad 4B][refcount 8B][tracker_id 8B][data 16B]         = 40 Bytes
-     ```
+   - Predict the size, alignment, and member offsets before and after the change. Measure both layouts on the current target with `sizeof`, `_Alignof`, and `offsetof` and include the array stride in the comparison.
 
 1. **Core Systems Invariants**:
    - Bitwise idempotency: Setting an already-set flag (`flags |= MASK`) or clearing an already-cleared flag (`flags &= ~MASK`) must produce stable results without corrupting adjacent flag bits.
-   - Immortal protection: The `OBJ_FLAG_IMMORTAL` bit must never be cleared once an object is initialized as a singleton.
+   - Preserve the immortal-object contract. If a flag replaces the existing refcount sentinel as the source of truth, migrate the checks together so the two representations cannot disagree.
    - Mark invariant: During GC mark-and-sweep, only the `OBJ_FLAG_MARKED` bit may be toggled; all other flags must remain invariant.
-1. **Architectural Trade-offs**: Using bitmasks requires bitwise CPU operations instead of direct boolean loads/stores, but reduces `struct Object` memory footprint and cache line pressure by up to 16% per object.
+1. **Architectural Trade-offs**: Packing flags changes the representation of field access. Compare measured object sizes before attributing any memory savings to the flags; alignment can absorb the saved bytes.
 
 ______
 
@@ -54,7 +49,7 @@ ______
 
 1. **Underlying Theory**: Bitwise arithmetic in C (`AND`, `OR`, `XOR`, `NOT`, left/right shifts); hardware struct alignment (natural alignment to 4 or 8 byte boundaries); structure padding bytes inserted by compilers; C11 `_Static_assert` and `offsetof` macro.
 1. **Socratic Inquiries**:
-   - Why does a `struct { bool a; uint64_t b; bool c; }` take 24 bytes in memory instead of 10 bytes on a 64-bit machine?
+   - Predict the offsets and array stride of `struct { bool a; uint64_t b; bool c; }` on your target. What changes if the two `bool` members are adjacent?
    - How does `flags &= ~MASK` work step-by-step in two's complement binary?
    - Why do production runtimes like CPython (`ob_flags`), Linux kernel (`page->flags`), and V8 rely heavily on header bitflags rather than `bool` members?
 1. **Failure Modes & Pitfalls**: Forgetting parentheses around bitwise operations due to operator precedence (e.g., `flags & MASK == 0` evaluates `==` before `&`); integer promotion of `uint16_t` causing signed comparison bugs; accidentally modifying adjacent bits with incorrect bitshift masks.
@@ -67,7 +62,7 @@ ______
    - Define flag bitmasks (`OBJ_FLAG_MARKED = 1U << 0`, etc.) in `src/vm_objects/object.h`.
    - Implement inline bit manipulation functions (`object_set_flag`, `object_clear_flag`, `object_has_flag`) in `src/vm_objects/object.h`.
    - Update `struct Object` in `src/vm_objects/object.h` to replace `bool is_marked` with `uint16_t flags`.
-   - Add `_Static_assert(sizeof(struct Object) <= 40, "Object struct padding check");` in `src/vm_objects/object.c`.
+   - Use `_Static_assert` to check a representation invariant, such as disjoint masks that fit the flags field. Record object size as a measurement for the current ABI.
    - Update `mark()`, `trace()`, `sweep()`, and immortality checks across `src/vm/vm.c` and `src/vm_objects/object.c` to use the new bitwise helpers.
    - Add comprehensive unit tests in `tests/test_object.c` verifying flag operations and edge cases.
 1. **File Touchpoints**:

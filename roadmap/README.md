@@ -7,7 +7,10 @@ The tiers group work by difficulty. Within a tier, start with a milestone whose 
 To maintain this roadmap, edit metadata in the milestone files and placement in this index and the Mermaid tier groups. Run `just update-dag` to synchronize the index fields, node statuses, and arrows, followed by `just lint-roadmap` to verify the result.
 
 1. Continue the [resizable-list milestone](d7b5feb_dynamic_resizable_list.md) with one append case. Study [signed indexing](b0c1d8b_python_sequence_negative_indexing.md) before extending signed positions to list mutations.
+1. If you have just learned `malloc`, begin with [one fixed buffer](cc62f77_fixed_buffer_bump_arena.md). Add [alignment and reset](1978f7e_bump_arena_alignment_and_reset.md), then [reuse one of two slots](9eef802_two_slot_allocation_pool.md). Try a [free-list slab](e10d642_object_slab_allocator.md) and [growth across two arenas](f7d7a47_standalone_multi_arena_slab.md) before [routing VM object headers through it](f682854_multi_arena_slab_chaining.md). The [empty-arena trim exercise](5fbe342_trim_empty_slab_arenas.md) is a follow-up for practicing pointer-to-pointer traversal.
+1. To practice hiding allocation metadata behind a data pointer, try the [metadata-prefixed byte buffer](4ccac14_metadata_prefix_byte_buffer.md) alongside the early arena exercises.
 1. For associative containers, establish [value equality](3f1132d_rich_comparisons_and_sorting.md) and [hashing](8782a4d_object_hashing_protocol.md), then work through the classic [fixed array](5895af9_hash_maps_and_dictionaries.md), [deletion and growth](e883213_dict_tombstone_deletion_and_rehashing.md), and the [sparse-dense layout](d3884b6_compact_dictionary_sparse_dense.md).
+1. For execution, start with [straight-line bytecode](ac32280_straight_line_bytecode_vm.md), add [locals and branches](628262b_bytecode_locals_and_control_flow.md), then [verify chunks](0cd42f8_bytecode_verification.md). Once straight-line bytecode runs, try the [opcode metadata refactor](1ced73b_single_source_opcode_metadata.md) to practice X-macros. After verification, study [calls and unwinding](eb33886_bytecode_calls_and_unwinding.md) or [source compilation](eff9bb5_small_source_to_bytecode_compiler.md).
 1. For collection, build [telemetry](330a2b1_gc_telemetry_and_metrics.md) and [fallible allocation paths](509705c_fallible_stack_and_frame_allocation.md) before enabling [automatic pacing](eaa403e_automatic_gc_pacing_and_thresholds.md). Study [promotion under full collection](01be152_generational_garbage_collection.md) before making a [nursery collection](034b527_generational_write_barriers_and_minor_gc.md) depend on remembered edges.
 
 ______
@@ -47,6 +50,7 @@ flowchart TD
       m_77a68dc["Separate GC<br/>Module"]:::planned
       m_b0c1d8b["Sequence Negative<br/>Indexing"]:::planned
       m_5b538ed["Variadic Object<br/>Constructors"]:::planned
+      m_2607f83["Type-Generic Numeric<br/>Object Construction"]:::planned
       m_37c67d7["Sequence Reversal &<br/>Shallow Copy"]:::planned
     end
     subgraph T1_Data ["Singletons, Stacks & Lists"]
@@ -56,6 +60,13 @@ flowchart TD
       m_70b20d3["Small Integer<br/>Caching"]:::planned
       m_d7b5feb["Dynamic Resizable<br/>List Mutations"]:::inProgress
       m_e67154d["Immutable ASCII<br/>String Object"]:::planned
+    end
+    subgraph T1_Alloc ["From Buffer to Pool"]
+      direction TB
+      m_cc62f77["Fixed-Buffer<br/>Bump Arena"]:::planned
+      m_4ccac14["Metadata-Prefixed<br/>Byte Buffer"]:::planned
+      m_1978f7e["Arena Alignment<br/>& Reset"]:::planned
+      m_9eef802["Two-Slot<br/>Allocation Pool"]:::planned
     end
   end
 
@@ -71,6 +82,8 @@ flowchart TD
     subgraph T2_Mem ["Memory & Inspection"]
       direction TB
       m_e10d642["Single-Arena Object<br/>Slab Allocator"]:::planned
+      m_f7d7a47["Growing Slab<br/>Across Two Arenas"]:::planned
+      m_5fbe342["Detach Empty<br/>Slab Arenas"]:::planned
       m_52fb556["Raw Byte Buffer<br/>Object (bytes_t)"]:::planned
       m_4911b8b["Dynamic String<br/>Builder"]:::planned
       m_330a2b1["GC Telemetry &<br/>Metrics"]:::planned
@@ -89,6 +102,11 @@ flowchart TD
       m_99d514b["Isolated Worker Thread &<br/>Thread-Local VM"]:::planned
       m_714027a["Thread-Safe Task Queue<br/>(Mutex & Condvar)"]:::planned
     end
+    subgraph T2_NewLessons ["Execution"]
+      direction TB
+      m_ac32280["Straight-Line<br/>Bytecode VM"]:::planned
+      m_1ced73b["Single-Source<br/>Opcode Metadata"]:::planned
+    end
   end
 
   subgraph Tier3 ["Tier 3: Advanced Views, Iterators, Pacing & Pools"]
@@ -102,7 +120,7 @@ flowchart TD
     end
     subgraph T3_Alloc ["Allocators & Generations"]
       direction TB
-      m_f682854["Multi-Arena Slab<br/>Chaining"]:::planned
+      m_f682854["Slab Integration<br/>for VM Headers"]:::planned
       m_7ebcf1a["Multi-Size-Class<br/>Pool Allocator"]:::planned
       m_eaa403e["Automatic GC<br/>Pacing"]:::planned
       m_01be152["Dual-Generation<br/>Tracking"]:::planned
@@ -116,6 +134,11 @@ flowchart TD
       direction TB
       m_c217b6d["Shared-Nothing VM<br/>Worker Pool"]:::planned
       m_dac4aea["Cross-VM Value Marshaling &<br/>Result Channels"]:::planned
+    end
+    subgraph T3_NewLessons ["Bytecode Control & Verification"]
+      direction TB
+      m_628262b["Bytecode Locals<br/>& Control Flow"]:::planned
+      m_0cd42f8["Bytecode<br/>Verification"]:::planned
     end
   end
 
@@ -134,6 +157,11 @@ flowchart TD
       m_11c2c6a["Doubly Linked<br/>Lists"]:::planned
       m_a7ca40b["Weak References<br/>& Handles"]:::planned
     end
+    subgraph T4_NewLessons ["Bytecode Integration"]
+      direction TB
+      m_eb33886["Bytecode Calls,<br/>Returns & Unwinding"]:::planned
+      m_eff9bb5["Small Source-to-<br/>Bytecode Compiler"]:::planned
+    end
   end
 
   subgraph Tier5 ["Tier 5: Closures & Generational GC"]
@@ -143,13 +171,22 @@ flowchart TD
       m_a0c00e1["Closures & Lexical<br/>Environments"]:::planned
       m_034b527["Write Barriers &<br/>Minor GC"]:::planned
     end
+    subgraph T5_NewLessons ["Collector Comparison"]
+      direction TB
+      m_f1af42e["Cycle Collection<br/>by Trial Deletion"]:::planned
+    end
   end
 
   %% ROADMAP_EDGES_START
   m_01be152 --> m_034b527
+  m_0cd42f8 --> m_eb33886
+  m_0cd42f8 --> m_eff9bb5
+  m_1978f7e --> m_9eef802
   m_330a2b1 --> m_81a16cb
   m_330a2b1 --> m_eaa403e
+  m_330a2b1 --> m_f1af42e
   m_393f420 --> m_11c2c6a
+  m_393f420 --> m_2607f83
   m_393f420 --> m_330a2b1
   m_393f420 --> m_509705c
   m_393f420 --> m_77a68dc
@@ -164,16 +201,21 @@ flowchart TD
   m_509705c --> m_402c62c
   m_509705c --> m_99d514b
   m_509705c --> m_a0c00e1
+  m_509705c --> m_ac32280
   m_509705c --> m_eaa403e
+  m_509705c --> m_f1af42e
+  m_509705c --> m_f682854
   m_52fb556 --> m_c44db02
   m_54d0d12 --> m_222f6ce
   m_5895af9 --> m_e883213
+  m_628262b --> m_0cd42f8
   m_687b4cb --> m_212a3d8
   m_687b4cb --> m_54d0d12
   m_687b4cb --> m_e67df2f
   m_6c3a989 --> m_212a3d8
   m_6c3a989 --> m_402c62c
   m_6c3a989 --> m_586680e
+  m_6c3a989 --> m_628262b
   m_6c3a989 --> m_8782a4d
   m_6c3a989 --> m_c87f151
   m_714027a --> m_c217b6d
@@ -181,6 +223,9 @@ flowchart TD
   m_81a16cb --> m_0fcfad7
   m_8782a4d --> m_5895af9
   m_99d514b --> m_714027a
+  m_9eef802 --> m_e10d642
+  m_ac32280 --> m_1ced73b
+  m_ac32280 --> m_628262b
   m_b0c1d8b --> m_c44db02
   m_b81f9a7 --> m_687b4cb
   m_b81f9a7 --> m_6c3a989
@@ -188,13 +233,16 @@ flowchart TD
   m_b81f9a7 --> m_d7b5feb
   m_bf0a981 --> m_0fcfad7
   m_c217b6d --> m_dac4aea
+  m_cc62f77 --> m_1978f7e
   m_d7b5feb --> m_034b527
   m_d7b5feb --> m_37c67d7
   m_d7b5feb --> m_3f1132d
   m_d7b5feb --> m_4911b8b
   m_d7b5feb --> m_52fb556
   m_d9c6780 --> m_393f420
-  m_e10d642 --> m_f682854
+  m_d9c6780 --> m_4ccac14
+  m_d9c6780 --> m_cc62f77
+  m_e10d642 --> m_f7d7a47
   m_e67154d --> m_3f1132d
   m_e67154d --> m_402c62c
   m_e67154d --> m_4911b8b
@@ -204,6 +252,8 @@ flowchart TD
   m_e883213 --> m_d3884b6
   m_eaa403e --> m_01be152
   m_f682854 --> m_7ebcf1a
+  m_f7d7a47 --> m_5fbe342
+  m_f7d7a47 --> m_f682854
   m_f9c475f --> m_5b538ed
   m_f9c475f --> m_b81f9a7
   m_f9c475f --> m_fc1cc81
@@ -269,6 +319,38 @@ ______
 
 ### Tier 1: Foundational Ergonomics & Singletons (Difficulty 1)
 
+1. **[Fixed-Buffer Bump Arena](cc62f77_fixed_buffer_bump_arena.md)**
+
+   - **ID:** `cc62f77`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 1 / 5
+   - **Prerequisites:** [`d9c6780`](d9c6780_learning_friendly_setup.md)
+   - **Focus:** Allocate one backing buffer, hand out disjoint byte ranges, and release the whole buffer once.
+
+1. **[Metadata-Prefixed Byte Buffer](4ccac14_metadata_prefix_byte_buffer.md)**
+
+   - **ID:** `4ccac14`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 1 / 5
+   - **Prerequisites:** [`d9c6780`](d9c6780_learning_friendly_setup.md)
+   - **Focus:** Put a length header and writable bytes in one allocation. Give callers the payload pointer and recover the original allocation for length queries and release.
+
+1. **[Bump Arena Alignment & Reset](1978f7e_bump_arena_alignment_and_reset.md)**
+
+   - **ID:** `1978f7e`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 1 / 5
+   - **Prerequisites:** [`cc62f77`](cc62f77_fixed_buffer_bump_arena.md)
+   - **Focus:** Make the fixed-buffer arena serve aligned requests and reuse its storage after all its slices expire.
+
+1. **[Two-Slot Allocation Pool](9eef802_two_slot_allocation_pool.md)**
+
+   - **ID:** `9eef802`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 1 / 5
+   - **Prerequisites:** [`1978f7e`](1978f7e_bump_arena_alignment_and_reset.md)
+   - **Focus:** Reuse one of two equal-size slots while the other slot stays allocated.
+
 1. **[Separate Garbage Collection from Virtual Machine Module](77a68dc_separate_gc_module.md)**
 
    - **ID:** `77a68dc`
@@ -308,6 +390,14 @@ ______
    - **Difficulty:** 1 / 5
    - **Prerequisites:** [`fc1cc81`](fc1cc81_none_immortal_singleton.md)
    - **Focus:** Pre-allocate an immortal static cache of small integer objects (`[-128, 127]`), eliminating heap allocation churn for common numbers and introducing pointer identity semantics.
+
+1. **[Type-Generic Numeric Object Construction](2607f83_generic_numeric_object_constructors.md)**
+
+   - **ID:** `2607f83`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 1 / 5
+   - **Prerequisites:** [`393f420`](393f420_hybrid_gc_runtime.md)
+   - **Focus:** Use C17 `_Generic` to select an existing VM constructor from a numeric expression's C type and evaluate the expression once.
 
 1. **[Dynamic Resizable List Mutations](d7b5feb_dynamic_resizable_list.md)**
 
@@ -374,8 +464,24 @@ ______
    - **ID:** `e10d642`
    - **Status:** 📋 Planned
    - **Difficulty:** 2 / 5
-   - **Prerequisites:** [`393f420`](393f420_hybrid_gc_runtime.md)
-   - **Focus:** Build a standalone, fixed 64 KB slab arena with intrusive free-list slot threading for `object_t` allocations, eliminating `malloc` header overhead and mastering memory slot reuse without system deallocations.
+   - **Prerequisites:** [`9eef802`](9eef802_two_slot_allocation_pool.md), [`393f420`](393f420_hybrid_gc_runtime.md)
+   - **Focus:** Scale the two-slot exercise to one fixed-size slab with a free list for reusable object-header slots.
+
+1. **[Growing Slab Across Two Arenas](f7d7a47_standalone_multi_arena_slab.md)**
+
+   - **ID:** `f7d7a47`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 2 / 5
+   - **Prerequisites:** [`e10d642`](e10d642_object_slab_allocator.md)
+   - **Focus:** Grow the standalone slab by attaching another arena without moving any live slot.
+
+1. **[Detach Empty Slab Arenas](5fbe342_trim_empty_slab_arenas.md)**
+
+   - **ID:** `5fbe342`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 2 / 5
+   - **Prerequisites:** [`f7d7a47`](f7d7a47_standalone_multi_arena_slab.md)
+   - **Focus:** Use pointer-to-pointer traversal to unlink empty arenas from the standalone slab and return their backing allocations.
 
 1. **[Object Header Bitflags & Memory Layout](c87f151_object_header_bitflags.md)**
 
@@ -465,17 +571,33 @@ ______
    - **Prerequisites:** [`99d514b`](99d514b_isolated_worker_thread.md)
    - **Focus:** Implement a concurrent bounded FIFO task queue using POSIX mutexes and condition variables, mastering mutual exclusion, condition wait loops, and thread shutdown protocols.
 
+1. **[Straight-Line Bytecode VM](ac32280_straight_line_bytecode_vm.md)**
+
+   - **ID:** `ac32280`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 2 / 5
+   - **Prerequisites:** [`509705c`](509705c_fallible_stack_and_frame_allocation.md)
+   - **Focus:** Execute a hand-authored chunk on one operand stack and account for the lifetime of every operand and result.
+
+1. **[Single-Source Opcode Metadata](1ced73b_single_source_opcode_metadata.md)**
+
+   - **ID:** `1ced73b`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 2 / 5
+   - **Prerequisites:** [`ac32280`](ac32280_straight_line_bytecode_vm.md)
+   - **Focus:** Use an X-macro list, designated initializers, and compile-time checks to keep opcode numbers and metadata synchronized.
+
 ______
 
 ### Tier 3: Advanced Views, Iterators, Pacing & Pools (Difficulty 3)
 
-1. **[Multi-Arena Dynamic Chaining & VM Runtime Integration](f682854_multi_arena_slab_chaining.md)**
+1. **[Multi-Arena Slab Integration for VM Object Headers](f682854_multi_arena_slab_chaining.md)**
 
    - **ID:** `f682854`
    - **Status:** 📋 Planned
    - **Difficulty:** 3 / 5
-   - **Prerequisites:** [`e10d642`](e10d642_object_slab_allocator.md)
-   - **Focus:** Expand the single-arena slab allocator into a dynamic multi-arena chain (`object_slab_t`), integrate it directly into `vm_new()` / `vm_free()`, and redirect runtime object allocations away from libc `malloc`.
+   - **Prerequisites:** [`f7d7a47`](f7d7a47_standalone_multi_arena_slab.md), [`509705c`](509705c_fallible_stack_and_frame_allocation.md)
+   - **Focus:** Use the tested growing slab for mortal VM object headers and preserve both reclamation paths.
 
 1. **[Strided Matrix Views, Zero-Copy Transpose & Base Retention](eb930e7_strided_matrix_views.md)**
 
@@ -531,7 +653,7 @@ ______
    - **Status:** 📋 Planned
    - **Difficulty:** 3 / 5
    - **Prerequisites:** [`f682854`](f682854_multi_arena_slab_chaining.md)
-   - **Focus:** Implement a multi-size-class pool allocator (PyMalloc Lite) that categorizes small allocations (16–256 bytes) into discrete size classes and dedicated 4 KiB allocator pools, falling back to system malloc for larger requests.
+   - **Focus:** Route small requests to two block sizes and measure the padding cost before adding more classes.
 
 1. **[Cycle-Safe String Representation & Object Printing](bf0a981_cycle_safe_string_repr.md)**
 
@@ -564,6 +686,22 @@ ______
    - **Difficulty:** 3 / 5
    - **Prerequisites:** [`c217b6d`](c217b6d_shared_nothing_vm_worker_pool.md), [`402c62c`](402c62c_binary_heap_serialization.md)
    - **Focus:** Bridge isolated thread heaps by implementing deep-copy value marshaling and thread-synchronized result channels (futures), preventing cross-heap pointer aliasing and GC use-after-free bugs.
+
+1. **[Bytecode Local Slots & Control Flow](628262b_bytecode_locals_and_control_flow.md)**
+
+   - **ID:** `628262b`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 3 / 5
+   - **Prerequisites:** [`ac32280`](ac32280_straight_line_bytecode_vm.md), [`6c3a989`](6c3a989_bool_singletons_and_truthiness.md)
+   - **Focus:** Add frame-local slots, conditional jumps, and backward jumps with explicit stack effects.
+
+1. **[Bytecode Verification](0cd42f8_bytecode_verification.md)**
+
+   - **ID:** `0cd42f8`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 3 / 5
+   - **Prerequisites:** [`628262b`](628262b_bytecode_locals_and_control_flow.md)
+   - **Focus:** Check instruction boundaries and stack effects before executing a chunk with branches and loops.
 
 ______
 
@@ -625,6 +763,22 @@ ______
    - **Prerequisites:** [`7ebcf1a`](7ebcf1a_size_class_pool_allocator.md)
    - **Focus:** Recover a pool allocation’s owner and size class without a caller-supplied size. Compare an aligned-address shortcut with a portable ownership lookup.
 
+1. **[Bytecode Calls, Returns & Unwinding](eb33886_bytecode_calls_and_unwinding.md)**
+
+   - **ID:** `eb33886`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 4 / 5
+   - **Prerequisites:** [`0cd42f8`](0cd42f8_bytecode_verification.md)
+   - **Focus:** Call bytecode functions and preserve frame ownership on normal return and error unwinding.
+
+1. **[A Small Source-to-Bytecode Compiler](eff9bb5_small_source_to_bytecode_compiler.md)**
+
+   - **ID:** `eff9bb5`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 4 / 5
+   - **Prerequisites:** [`0cd42f8`](0cd42f8_bytecode_verification.md)
+   - **Focus:** Translate a small expression language to verified bytecode and compare its behavior with hand-authored chunks.
+
 ______
 
 ### Tier 5: Closures & Generational GC (Difficulty 5)
@@ -644,3 +798,11 @@ ______
    - **Difficulty:** 5 / 5
    - **Prerequisites:** [`01be152`](01be152_generational_garbage_collection.md), [`d7b5feb`](d7b5feb_dynamic_resizable_list.md)
    - **Focus:** Track old-to-young references so nursery collection preserves live young objects across mutation, promotion, and full collection.
+
+1. **[Cycle Collection by Trial Deletion](f1af42e_trial_deletion_cycle_collection.md)**
+
+   - **ID:** `f1af42e`
+   - **Status:** 📋 Planned
+   - **Difficulty:** 5 / 5
+   - **Prerequisites:** [`509705c`](509705c_fallible_stack_and_frame_allocation.md), [`330a2b1`](330a2b1_gc_telemetry_and_metrics.md)
+   - **Focus:** Compare synchronous trial deletion with full tracing on the same reference-counted heap graphs.

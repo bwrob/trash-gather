@@ -55,6 +55,7 @@ ______
    - Single-Direction Dependency Invariant: `gc.c` depends on `vm.h` to discover GC roots (`vm->frames`) and tracked heap allocations (`vm->objects`), but `vm.h` MUST NOT depend on `gc.h` (strict acyclic DAG).
    - Zero-Leak Invariant: Moving GC logic into a separate compilation unit must preserve 100% equivalence in heap reclamation, ensuring `assert(boot_all_freed())` holds across the entire test suite.
    - Header Self-Containment: `src/vm/gc.h` must be strictly self-contained and compile cleanly in isolation under `gcc -Wall -Wextra -Werror -std=c17 -fsyntax-only` (`just lint-headers-standalone`).
+   - Preserve the existing child visitor and its context parameter. The visitor borrows its context for the duration of a traversal, and callers decide which state to carry.
 3. **Architectural Trade-offs**:
    - Exposing runtime root inspection to `gc.c` vs. keeping `CURRENT_VM` monolithic: Splitting modules increases modularity and compilation speed, but requires `gc.c` to access VM root abstractions cleanly via `vm_get_current()`.
 
@@ -66,10 +67,11 @@ ______
 2. **Socratic Inquiries**:
    - In CPython, why is `gcmodule.c` separated from `pystate.c` and the core evaluation loop in `ceval.c`?
    - Why is exposing internal traversal helpers like `trace_blacken_object()` in a public header file an encapsulation leak, and how does making them `static` inside `gc.c` improve API surface stability?
+   - A root points to two children. If one visitor counts edges and another records their targets, what changes between the two visits and what traversal behavior stays the same?
    - How does separating collector logic into its own translation unit prepare the engine for generational collection and allocation pacing?
 3. **Failure Modes & Pitfalls**:
    - Creating circular header includes (`vm.h` including `gc.h` while `gc.h` includes `vm.h`).
-   - Breaking existing unit tests that directly assert individual phases (`vm_mark()`, `vm_sweep()`) without updating test call sites or providing backward-compatible aliases if desired.
+   - Forgetting to update direct phase callers when moving the collector interface.
 
 ______
 
@@ -97,15 +99,16 @@ ______
 ## 5. Verification & Acceptance Criteria
 
 1. **Unit & Adversarial Tests**: All existing GC tests in `tests/test_gc.c` run cleanly and exercise the refactored `gc_*` routines.
-2. **Zero-Leak Guarantee**: Leak tracking with `assert(boot_all_freed())` passes with 0 bytes retained across all tests.
-3. **Tooling Quality Gates**:
+2. **Callback context**: Exercise [the existing child visitor](../src/vm_objects/object.h) on a small object graph with a counting callback and with a recording callback. Give each its own context and check that both observe the same edges and keep their state independent.
+3. **Zero-Leak Guarantee**: Leak tracking with `assert(boot_all_freed())` passes with 0 bytes retained across all tests.
+4. **Tooling Quality Gates**:
    - `just build`: Sandboxed binary builds cleanly.
    - `just test`: 100% test pass rate under ASan/UBSan.
    - `just coverage`: 100.00% line coverage maintained across all files in `src/` including both `vm.c` and `gc.c`.
    - `just lint-headers-standalone`: Both `vm.h` and `gc.h` pass self-containment checks.
    - `just lint-header-dag`: Header dependency graph remains a strict, cycle-free DAG.
    - `just check`: All pre-commit hooks pass.
-4. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.
+5. **Milestone Completion & Lesson Extraction**: Upon green tests and zero leaks, update status to `Completed` in this writeup and `✅ Completed` in `roadmap/README.md`, update Mermaid node styling to `:::completed`, and generate the educational lesson file in `lessons/` following the `lesson-extraction` skill.
 
 ______
 

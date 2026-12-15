@@ -40,9 +40,9 @@ ______
      ```
 
 1. **Core Systems Invariants**:
-   - Offset-0 guarantee (C99 §6.7.2.1): A pointer to any concrete object (`tuple_object_t *`, `int_object_t *`) can be safely cast to `object_t *` without pointer arithmetic.
-   - Internal bloat elimination: Primitive objects allocate only their required fields (~32 bytes for integers vs ~96 bytes in tagged unions).
-1. **Architectural Trade-offs**: Variable allocation sizes complicate memory management and can induce heap fragmentation, but reduce total heap memory consumption by 60–70% for primitive-dense workloads.
+   - Each concrete object embeds a real `object_t` as its first member. Recover the concrete pointer only from the base subobject of the matching live type. Check that the kind agrees before accessing concrete fields.
+   - Compare the tagged union's discriminator and active member with the embedded-header representation. In both layouts, reading a payload requires knowing which type is present.
+1. **Architectural Trade-offs**: Compare measured per-kind allocation sizes with the tagged-union baseline. Report payload allocations separately when the layout keeps them separate.
 
 ______
 
@@ -59,6 +59,7 @@ ______
 ## 4. Implementation Steps & Touchpoints
 
 1. **Step-by-Step Execution Sequence**:
+   - Start with a layout-only exercise that embeds a test header as a first member. Predict the offset and alignment, then use `offsetof` and `_Static_assert` to catch accidental member reordering.
    - Redefine `object_t` as a base metadata header in `src/vm_objects/object.h`.
    - Define concrete per-type structs (`int_object_t`, `tuple_object_t`, etc.) in `src/vm_objects/object.h`.
    - Update `object_new()` in `src/vm_objects/object.c` to accept `size_t total_bytes`.

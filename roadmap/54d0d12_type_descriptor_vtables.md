@@ -16,7 +16,7 @@ ______
      - `typedef int64_t (*len_func_t)(const object_t *obj);`
      - `typedef void (*destructor_func_t)(object_t *obj);`
    - Define `type_spec_t` containing type metadata (`const char *name`, method slots `tp_add`, `tp_mul`, `tp_len`, `tp_dealloc`).
-   - Create a static array of type descriptors indexed by `object_kind_t`.
+   - Create a static array of type descriptors indexed by `object_kind_t`. Use designated initializers to identify the kind and supported operation slots explicitly.
    - Refactor `object_add`, `object_mul`, `object_len`, and `object_free_payload` to dispatch directly through the type descriptor table, eliminating repetitive `switch` statements.
 1. **Scope Boundaries**:
    - Dynamic user-defined classes are deferred to Tier 5.
@@ -58,6 +58,7 @@ ______
    - How does a function pointer actually work at the machine code level? Where in memory does the pointer point?
    - Why is `typedef object_t *(*binary_func)(object_t *, object_t *);` so much easier to read and maintain than writing the raw function pointer type in struct fields?
    - What happens if code attempts to jump to a `NULL` function pointer (e.g. `type->tp_len(obj)` when `tp_len == NULL`)?
+   - If the row for one kind moves within the initializer, what should still determine its array index and which callbacks it can use?
 1. **Failure Modes & Pitfalls**: Calling a NULL function pointer slot leading to immediate segmentation faults; signature mismatches causing subtle stack corruption on return; compiler warnings from missing `const` qualifiers.
 
 ______
