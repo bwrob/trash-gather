@@ -6,10 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-int main(
-    void
-)
-{
+int main(void) {
     printf("Initializing Virtual Machine...\n");
 
     vm_new();
@@ -26,19 +23,13 @@ int main(
 
     frame_free(vm_frame_pop());
     gc_collect();
-    printf(
-        "Freed frame 1 and collected garbage. Object count in VM: %zu\n",
-        vm->objects->count
-    );
+    printf("Freed frame 1 and collected garbage. Object count in VM: %zu\n", vm->objects->count);
 
     vm_free();
 
-    if (boot_all_freed())
-    {
+    if (boot_all_freed()) {
         printf("All memory cleanly freed!\n");
-    }
-    else
-    {
+    } else {
         printf("Memory leaks detected!\n");
     }
 

@@ -6,93 +6,67 @@
 #include <stdlib.h>
 #include <string.h>
 
-void object_refcount_inc(
-    object_t *obj
-)
-{
-    if (obj == NULL || object_is_immortal(obj))
-    {
+void object_refcount_inc(object_t *obj) {
+    if (obj == NULL || object_is_immortal(obj)) {
         return;
     }
     obj->refcount++;
     return;
 }
 
-void object_refcount_dec(
-    object_t *obj
-)
-{
-    if (obj == NULL || object_is_immortal(obj))
-    {
+void object_refcount_dec(object_t *obj) {
+    if (obj == NULL || object_is_immortal(obj)) {
         return;
     }
     obj->refcount--;
 
-    if (obj->refcount == 0)
-    {
+    if (obj->refcount == 0) {
         object_free(obj);
         return;
     }
     return;
 }
 
-void object_free_payload(
-    object_t *obj
-)
-{
-    if (obj == NULL)
-    {
+void object_free_payload(object_t *obj) {
+    if (obj == NULL) {
         return;
     }
-    switch (obj->kind)
-    {
+    switch (obj->kind) {
         case INTEGER:
         case FLOAT:
         case NONE:
         case INVALID:
             break;
-        case TUPLE:
-        {
+        case TUPLE: {
             free(obj->data.v_tuple);
             break;
         }
-        case STRING:
-        {
+        case STRING: {
             free(obj->data.v_string);
             break;
         }
-        case LIST:
-        {
+        case LIST: {
             free(obj->data.v_list.elements);
             break;
         }
     }
 }
 
-static void object_refcount_dec_visitor(
-    object_t *obj,
-    void *ctx
-)
-{
+static void object_refcount_dec_visitor(object_t *obj, void *ctx) {
     (void)ctx;
     object_refcount_dec(obj);
 }
 
-void object_free(
-    object_t *obj
-)
-{
+void object_free(object_t *obj) {
     object_visit_children(obj, object_refcount_dec_visitor, NULL);
     object_free_payload(obj);
     vm_untrack_object(obj);
     free(obj);
 }
 
-object_t *object_new()
-{
+object_t *object_new() {
     object_t *obj = calloc(1, sizeof(*obj));
-    if (obj == NULL)
-    {
+    if (obj == NULL) {
         return NULL;
     }
 
@@ -103,11 +77,9 @@ object_t *object_new()
     return obj;
 }
 
-object_t *immortal_new()
-{
+object_t *immortal_new() {
     object_t *obj = calloc(1, sizeof(*obj));
-    if (obj == NULL)
-    {
+    if (obj == NULL) {
         return NULL;
     }
 
@@ -117,13 +89,9 @@ object_t *immortal_new()
     return obj;
 }
 
-object_t *integer_new(
-    int value
-)
-{
+object_t *integer_new(int value) {
     object_t *obj = object_new();
-    if (obj == NULL)
-    {
+    if (obj == NULL) {
         return NULL;
     }
 
@@ -133,13 +101,9 @@ object_t *integer_new(
     return obj;
 }
 
-object_t *float_new(
-    float value
-)
-{
+object_t *float_new(float value) {
     object_t *obj = object_new();
-    if (obj == NULL)
-    {
+    if (obj == NULL) {
         return NULL;
     }
 
@@ -148,20 +112,15 @@ object_t *float_new(
     return obj;
 }
 
-object_t *string_new(
-    const char *value
-)
-{
+object_t *string_new(const char *value) {
     size_t len = strlen(value);
     char *dst = malloc(len + 1);
-    if (dst == NULL)
-    {
+    if (dst == NULL) {
         return NULL;
     }
 
     object_t *obj = object_new();
-    if (obj == NULL)
-    {
+    if (obj == NULL) {
         free(dst);
         return NULL;
     }
@@ -173,13 +132,9 @@ object_t *string_new(
     return obj;
 }
 
-object_t *none_create(
-    void
-)
-{
+object_t *none_create(void) {
     object_t *obj = immortal_new();
-    if (obj == NULL)
-    {
+    if (obj == NULL) {
         return NULL;
     }
 
@@ -187,26 +142,18 @@ object_t *none_create(
     return obj;
 }
 
-object_t *none_get(
-    void
-)
-{
+object_t *none_get(void) {
     return vm_get_none();
 }
 
-static object_t *add_strings(
-    object_t *a,
-    object_t *b
-)
-{
+static object_t *add_strings(object_t *a, object_t *b) {
     // Static function no need for kind guards.
     size_t a_len = strlen(a->data.v_string);
     size_t b_len = strlen(b->data.v_string);
     size_t len = a_len + b_len + 1;
 
     char *dst = malloc(len * sizeof(char));
-    if (dst == NULL)
-    {
+    if (dst == NULL) {
         return NULL;
     }
 
@@ -220,22 +167,14 @@ static object_t *add_strings(
     return obj;
 }
 
-object_t *object_add(
-    object_t *a,
-    object_t *b
-)
-{
-    if (a == NULL || b == NULL)
-    {
+object_t *object_add(object_t *a, object_t *b) {
+    if (a == NULL || b == NULL) {
         return NULL;
     }
 
-    switch (a->kind)
-    {
-        case INTEGER:
-        {
-            switch (b->kind)
-            {
+    switch (a->kind) {
+        case INTEGER: {
+            switch (b->kind) {
                 case INTEGER:
                     return integer_new(a->data.v_int + b->data.v_int);
                 case FLOAT:
@@ -244,48 +183,37 @@ object_t *object_add(
                     return NULL;
             }
         }
-        case FLOAT:
-        {
-            switch (b->kind)
-            {
+        case FLOAT: {
+            switch (b->kind) {
                 case FLOAT:
                     return float_new(a->data.v_float + b->data.v_float);
                 default:
                     return object_add(b, a);
             }
         }
-        case STRING:
-        {
-            switch (b->kind)
-            {
-                case STRING:
-                {
+        case STRING: {
+            switch (b->kind) {
+                case STRING: {
                     return add_strings(a, b);
                 }
                 default:
                     return NULL;
             }
         }
-        case TUPLE:
-        {
+        case TUPLE: {
             // Tuples are constant length, addition is done over coordinates.
-            switch (b->kind)
-            {
-                case TUPLE:
-                {
+            switch (b->kind) {
+                case TUPLE: {
                     return tuple_add(a, b);
                 }
                 default:
                     return NULL;
             }
         }
-        case LIST:
-        {
+        case LIST: {
             // Lists are variable length, addition is concatenation.
-            switch (b->kind)
-            {
-                case LIST:
-                {
+            switch (b->kind) {
+                case LIST: {
                     return list_add(a, b);
                 }
                 default:
@@ -297,17 +225,12 @@ object_t *object_add(
     }
 }
 
-int64_t object_len(
-    const object_t *obj
-)
-{
-    if (obj == NULL)
-    {
+int64_t object_len(const object_t *obj) {
+    if (obj == NULL) {
         return -2;
     }
 
-    switch (obj->kind)
-    {
+    switch (obj->kind) {
         case INVALID:
             return -3;
         case INTEGER:
@@ -324,37 +247,28 @@ int64_t object_len(
     return -3;
 }
 
-void object_visit_children(
-    object_t *obj,
-    object_visitor_t visitor,
-    void *ctx
-)
-{
-    if (obj == NULL || visitor == NULL)
-    {
+void object_visit_children(object_t *obj, object_visitor_t visitor, void *ctx) {
+    if (obj == NULL || visitor == NULL) {
         return;
     }
 
     size_t size = 0;
     object_t **children = NULL;
 
-    switch (obj->kind)
-    {
+    switch (obj->kind) {
         case INTEGER:
         case FLOAT:
         case STRING:
         case NONE:
         case INVALID:
             return;
-        case TUPLE:
-        {
+        case TUPLE: {
             tuple_t *t = obj->data.v_tuple;
             size = t->size;
             children = t->elements;
             break;
         }
-        case LIST:
-        {
+        case LIST: {
             list_t arr = obj->data.v_list;
             size = arr.size;
             children = arr.elements;
@@ -362,18 +276,13 @@ void object_visit_children(
         }
     }
 
-    for (size_t i = 0; i < size; i++)
-    {
+    for (size_t i = 0; i < size; i++) {
         visitor(children[i], ctx);
     }
 }
 
-bool object_is_immortal(
-    const object_t *obj
-)
-{
-    if (obj == NULL)
-    {
+bool object_is_immortal(const object_t *obj) {
+    if (obj == NULL) {
         return false;
     }
     return obj->refcount == OBJECT_IMMORTAL_REFCOUNT;
