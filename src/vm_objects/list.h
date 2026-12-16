@@ -27,6 +27,12 @@ bool list_set(
     object_t *value
 );
 
+bool list_insert(
+    object_t *list,
+    size_t index,
+    object_t *value
+);
+
 bool list_append(
     object_t *list,
     object_t *value

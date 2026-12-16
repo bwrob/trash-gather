@@ -46,6 +46,27 @@ static list_t *list_data(
     return &obj->data.v_list;
 }
 
+static bool list_ensure_capacity(
+    list_t *data
+)
+{
+    if (data->size == data->capacity)
+    {
+
+        size_t new_capacity = mem_grow_capacity(data->capacity);
+        void *new_elements =
+            mem_realloc_array(data->elements, new_capacity, sizeof(object_t *));
+        if (new_elements == NULL)
+        {
+            return false;
+        }
+
+        data->elements = new_elements;
+        data->capacity = new_capacity;
+    }
+    return true;
+}
+
 object_t *list_new(
     void
 )
@@ -109,6 +130,47 @@ bool list_set(
     return true;
 }
 
+bool list_insert(
+    object_t *list,
+    size_t index,
+    object_t *value
+)
+{
+    if (value == NULL)
+    {
+        return false;
+    }
+
+    list_t *data = list_data(list);
+    if (data == NULL)
+    {
+        return false;
+    }
+    if (index > data->size)
+    {
+        return false;
+    }
+    if (!list_ensure_capacity(data))
+    {
+        return false;
+    }
+
+    // For tail insert don't call memmove
+    if (index < data->size)
+    {
+        memmove(
+            &data->elements[index + 1], &data->elements[index],
+            sizeof(object_t *) * (data->size - index)
+        );
+    }
+
+    data->elements[index] = value;
+    object_refcount_inc(value);
+    data->size++;
+
+    return true;
+}
+
 bool list_append(
     object_t *list,
     object_t *value
@@ -125,19 +187,9 @@ bool list_append(
         return false;
     }
 
-    if (data->size == data->capacity)
+    if (!list_ensure_capacity(data))
     {
-
-        size_t new_capacity = mem_grow_capacity(data->capacity);
-        void *new_elements =
-            mem_realloc_array(data->elements, new_capacity, sizeof(object_t *));
-        if (new_elements == NULL)
-        {
-            return false;
-        }
-
-        data->elements = new_elements;
-        data->capacity = new_capacity;
+        return false;
     }
 
     object_refcount_inc(value);
@@ -165,10 +217,12 @@ object_t *list_pop(
 
     // For tail pop don't call memmove
     if (index < data->size - 1)
+    {
         memmove(
             &data->elements[index], &data->elements[index + 1],
             sizeof(object_t *) * (data->size - index - 1)
         );
+    }
 
     data->size--;
     data->elements[data->size] = NULL;

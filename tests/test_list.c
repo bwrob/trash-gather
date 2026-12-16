@@ -6,6 +6,7 @@
 
 #include "bootlib.h"
 #include "munit.h"
+#include "vm/gc.h"
 #include "vm/vm.h"
 #include "vm_objects/list.h"
 #include "vm_objects/object.h"
@@ -952,6 +953,486 @@ munit_case(
     }
 );
 
+/**
+ * @brief Test inserting elements at empty, front, middle, and tail positions,
+ * including across capacity resizes, preserving order and refcount parity.
+ */
+munit_case(
+    RUN,
+    test_list_insert_positions_and_order,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *a = integer_new(10);
+        object_t *b = integer_new(20);
+        object_t *c = integer_new(30);
+        object_t *d = integer_new(40);
+
+        // Insert into empty list at index 0 -> [20]
+        assert_true(list_insert(list, 0, b));
+        assert_size(b->refcount, ==, 2);
+        assert_size(list->data.v_list.size, ==, 1);
+        assert_ptr_equal(list_get(list, 0), b);
+
+        // Insert at front (index 0) -> [10, 20]
+        assert_true(list_insert(list, 0, a));
+        assert_size(list->data.v_list.size, ==, 2);
+        assert_ptr_equal(list_get(list, 0), a);
+        assert_ptr_equal(list_get(list, 1), b);
+
+        // Insert at tail (index == size) -> [10, 20, 40]
+        assert_true(list_insert(list, 2, d));
+        assert_size(list->data.v_list.size, ==, 3);
+        assert_ptr_equal(list_get(list, 2), d);
+
+        // Insert in middle (index 2) -> [10, 20, 30, 40]
+        assert_true(list_insert(list, 2, c));
+        assert_size(list->data.v_list.size, ==, 4);
+        assert_ptr_equal(list_get(list, 0), a);
+        assert_ptr_equal(list_get(list, 1), b);
+        assert_ptr_equal(list_get(list, 2), c);
+        assert_ptr_equal(list_get(list, 3), d);
+
+        // Repeatedly insert at front across capacity growth (8 -> 16)
+        for (int i = 0; i < 10; i++)
+        {
+            object_t *val = integer_new(100 + i);
+            assert_true(list_insert(list, 0, val));
+            object_refcount_dec(val);
+        }
+        assert_size(list->data.v_list.size, ==, 14);
+        assert_int(list_get(list, 0)->data.v_int, ==, 109);
+        assert_int(list_get(list, 9)->data.v_int, ==, 100);
+        assert_ptr_equal(list_get(list, 10), a);
+        assert_ptr_equal(list_get(list, 11), b);
+        assert_ptr_equal(list_get(list, 12), c);
+        assert_ptr_equal(list_get(list, 13), d);
+
+        object_refcount_dec(a);
+        object_refcount_dec(b);
+        object_refcount_dec(c);
+        object_refcount_dec(d);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: list_insert rejects NULL list, NULL value, non-list,
+ * and out-of-bounds indices without mutating state or refcounts.
+ */
+munit_case(
+    RUN,
+    test_list_insert_rejects_invalid_inputs,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *not_list = integer_new(7);
+        object_t *val = integer_new(42);
+
+        assert_false(list_insert(NULL, 0, val));
+        assert_false(list_insert(not_list, 0, val));
+        assert_false(list_insert(list, 0, NULL));
+        assert_false(list_insert(list, 1, val));
+        assert_false(list_insert(list, SIZE_MAX, val));
+
+        assert_size(list->data.v_list.size, ==, 0);
+        assert_size(val->refcount, ==, 1);
+
+        assert_true(list_insert(list, 0, val));
+        assert_false(list_insert(list, 2, val));
+        assert_size(list->data.v_list.size, ==, 1);
+        assert_size(val->refcount, ==, 2);
+
+        object_refcount_dec(val);
+        object_refcount_dec(not_list);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: list_insert allocation failure on empty and full
+ * lists leaves size, capacity, order, and refcounts untouched.
+ */
+munit_case(
+    RUN,
+    test_list_insert_alloc_failure,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *extra = integer_new(999);
+
+        // 1. Fail initial grow on empty list
+        boot_set_fail_alloc_after(0);
+        assert_false(list_insert(list, 0, extra));
+        assert_true(boot_fail_alloc_triggered());
+        boot_set_fail_alloc_after(-1);
+
+        assert_size(list->data.v_list.size, ==, 0);
+        assert_size(list->data.v_list.capacity, ==, 0);
+        assert_ptr_null(list->data.v_list.elements);
+        assert_size(extra->refcount, ==, 1);
+
+        // 2. Fill list to exact capacity
+        assert_true(list_append(list, extra));
+        size_t full_cap = list->data.v_list.capacity;
+        for (size_t i = 1; i < full_cap; i++)
+        {
+            object_t *item = integer_new((int)i);
+            assert_true(list_append(list, item));
+            object_refcount_dec(item);
+        }
+        assert_size(list->data.v_list.size, ==, full_cap);
+
+        object_t **saved_elements = list->data.v_list.elements;
+        object_t *front_item = integer_new(555);
+
+        // 3. Fail reallocation on front insert of full list
+        boot_set_fail_alloc_after(0);
+        assert_false(list_insert(list, 0, front_item));
+        assert_true(boot_fail_alloc_triggered());
+        boot_set_fail_alloc_after(-1);
+
+        assert_size(list->data.v_list.size, ==, full_cap);
+        assert_size(list->data.v_list.capacity, ==, full_cap);
+        assert_ptr_equal(list->data.v_list.elements, saved_elements);
+        assert_size(front_item->refcount, ==, 1);
+        assert_ptr_equal(list_get(list, 0), extra);
+        for (size_t i = 1; i < full_cap; i++)
+        {
+            assert_int(list_get(list, i)->data.v_int, ==, (int)i);
+        }
+
+        // 4. List remains usable after recovery
+        assert_true(list_insert(list, 0, front_item));
+        assert_size(list->data.v_list.size, ==, full_cap + 1);
+        assert_ptr_equal(list_get(list, 0), front_item);
+        assert_ptr_equal(list_get(list, 1), extra);
+
+        object_refcount_dec(front_item);
+        object_refcount_dec(extra);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: list_insert rejects capacity growth near SIZE_MAX
+ * without attempting a huge allocation or mutating state.
+ */
+munit_case(
+    RUN,
+    test_list_insert_capacity_overflow,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *val = integer_new(1);
+
+        size_t huge = (SIZE_MAX / 2) + 1;
+        list->data.v_list.size = huge;
+        list->data.v_list.capacity = huge;
+
+        size_t allocs_before = boot_total_alloc_count();
+        assert_false(list_insert(list, 0, val));
+        assert_size(boot_total_alloc_count(), ==, allocs_before);
+        assert_size(list->data.v_list.size, ==, huge);
+        assert_size(list->data.v_list.capacity, ==, huge);
+        assert_size(val->refcount, ==, 1);
+
+        list->data.v_list.size = 0;
+        list->data.v_list.capacity = 0;
+
+        object_refcount_dec(val);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: byte-size multiplication overflow (where doubled
+ * element count fits in size_t, but count * sizeof(object_t *) would overflow)
+ * is rejected without attempting allocation or mutating list state.
+ */
+munit_case(
+    RUN,
+    test_list_byte_size_overflow,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *val = integer_new(1);
+
+        // Doubled count fits in size_t, but multiplying by sizeof(object_t *) overflows
+        size_t cap = (SIZE_MAX / sizeof(object_t *) / 2) + 1;
+        list->data.v_list.size = cap;
+        list->data.v_list.capacity = cap;
+
+        size_t allocs_before = boot_total_alloc_count();
+        assert_false(list_append(list, val));
+        assert_false(list_insert(list, 0, val));
+        assert_size(
+            boot_total_alloc_count(), ==, allocs_before,
+            "byte-size overflow check must prevent allocation attempt"
+        );
+        assert_size(list->data.v_list.size, ==, cap);
+        assert_size(list->data.v_list.capacity, ==, cap);
+        assert_size(val->refcount, ==, 1);
+
+        list->data.v_list.size = 0;
+        list->data.v_list.capacity = 0;
+
+        object_refcount_dec(val);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Helper verifying list structural invariants against a reference oracle.
+ *
+ * @param list The dynamic list object under test.
+ * @param oracle Array of expected object pointers.
+ * @param expected_len Expected logical length.
+ */
+static void assert_list_matches_oracle(
+    object_t *list,
+    object_t *const *oracle,
+    size_t expected_len
+)
+{
+    assert_size(list->data.v_list.size, ==, expected_len);
+    assert_size(list->data.v_list.capacity, >=, expected_len);
+    assert_int64(object_len(list), ==, (int64_t)expected_len);
+    assert_null(list_get(list, expected_len));
+    for (size_t i = 0; i < expected_len; i++)
+    {
+        object_t *got = list_get(list, i);
+        assert_not_null(got);
+        assert_ptr_equal(got, oracle[i]);
+    }
+}
+
+/**
+ * @brief Adversarial test: interleaved append, insert (front/mid/tail), set,
+ * pop (front/mid/tail), and pop_tail across multiple growth cycles verified
+ * step-by-step against a reference array oracle.
+ */
+munit_case(
+    RUN,
+    test_list_interleaved_mutation_oracle,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *oracle[64];
+        size_t len = 0;
+
+        // 1. Interleave appends and front/mid inserts up to 36 elements
+        for (int step = 0; step < 36; step++)
+        {
+            object_t *v = integer_new(step);
+            size_t pos = 0;
+            if (step % 3 == 0)
+            {
+                assert_true(list_append(list, v));
+                pos = len;
+            }
+            else if (step % 3 == 1)
+            {
+                pos = 0;
+                assert_true(list_insert(list, pos, v));
+            }
+            else
+            {
+                pos = len / 2;
+                assert_true(list_insert(list, pos, v));
+            }
+            object_refcount_dec(v);
+
+            for (size_t k = len; k > pos; k--)
+            {
+                oracle[k] = oracle[k - 1];
+            }
+            oracle[pos] = v;
+            len++;
+            assert_list_matches_oracle(list, oracle, len);
+        }
+
+        // 2. Overwrite several slots with list_set
+        for (size_t idx = 0; idx < len; idx += 5)
+        {
+            object_t *rep = integer_new(1000 + (int)idx);
+            assert_true(list_set(list, idx, rep));
+            object_refcount_dec(rep);
+            oracle[idx] = rep;
+            assert_list_matches_oracle(list, oracle, len);
+        }
+
+        // 3. Interleave front pop, mid pop, and pop_tail down to empty
+        int pop_mode = 0;
+        while (len > 0)
+        {
+            size_t pos = 0;
+            object_t *popped = NULL;
+            if (pop_mode % 3 == 0)
+            {
+                pos = 0;
+                popped = list_pop(list, pos);
+            }
+            else if (pop_mode % 3 == 1)
+            {
+                pos = len / 2;
+                popped = list_pop(list, pos);
+            }
+            else
+            {
+                pos = len - 1;
+                popped = list_pop_tail(list);
+            }
+            pop_mode++;
+
+            assert_ptr_equal(popped, oracle[pos]);
+            assert_size(popped->refcount, ==, 1);
+            object_refcount_dec(popped);
+            assert_true(boot_is_freed(popped));
+
+            for (size_t k = pos; k + 1 < len; k++)
+            {
+                oracle[k] = oracle[k + 1];
+            }
+            len--;
+            assert_list_matches_oracle(list, oracle, len);
+        }
+
+        // 4. Re-populate emptied list via insert and append
+        for (int i = 0; i < 12; i++)
+        {
+            object_t *v = integer_new(2000 + i);
+            assert_true(list_insert(list, (size_t)i / 2, v));
+            object_refcount_dec(v);
+        }
+        assert_size(list->data.v_list.size, ==, 12);
+
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: storing the same object multiple times across append,
+ * insert, set, and pop maintains exact reference count parity.
+ */
+munit_case(
+    RUN,
+    test_list_duplicate_element_refcount_parity,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *shared = string_new("shared_value");
+        object_t *other = integer_new(7);
+
+        // Append and insert the exact same object 4 times
+        assert_true(list_append(list, shared));
+        assert_true(list_insert(list, 0, shared));
+        assert_true(list_insert(list, 1, shared));
+        assert_true(list_insert(list, 3, shared));
+        assert_size(shared->refcount, ==, 5, "caller + 4 list slots");
+
+        // Drop caller ref -> 4 refs remain inside list
+        object_refcount_dec(shared);
+        assert_size(shared->refcount, ==, 4);
+
+        // Overwrite slot 1 with other -> shared drops to 3
+        assert_true(list_set(list, 1, other));
+        assert_size(shared->refcount, ==, 3);
+        object_refcount_dec(other);
+
+        // Pop slot 0 (shared): ownership transfers, refcount stays 3 until dropped
+        object_t *p0 = list_pop(list, 0);
+        assert_ptr_equal(p0, shared);
+        assert_size(shared->refcount, ==, 3);
+        object_refcount_dec(p0);
+        assert_size(shared->refcount, ==, 2);
+
+        // Pop tail (shared): drops to 1 after caller drops popped ref
+        object_t *pt = list_pop_tail(list);
+        assert_ptr_equal(pt, shared);
+        object_refcount_dec(pt);
+        assert_size(shared->refcount, ==, 1);
+        assert_false(boot_is_freed(shared));
+
+        // Dropping list frees the last remaining reference to shared and other
+        object_refcount_dec(list);
+        assert_true(boot_is_freed(shared));
+        assert_true(boot_is_freed(other));
+
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: GC reclaims a mutual reference cycle between two
+ * dynamically grown lists while preserving a rooted live escape with exact
+ * refcount adjustment.
+ */
+munit_case(
+    RUN,
+    test_list_grown_cycle_gc_collection,
+    {
+        vm_new();
+        frame_t *frame = vm_new_frame();
+        object_t *live_escape = string_new("survivor");
+        frame_reference_object(frame, live_escape);
+
+        object_t *a = list_new();
+        object_t *b = list_new();
+
+        // Grow both lists well past initial capacity
+        for (int i = 0; i < 20; i++)
+        {
+            object_t *va = integer_new(i);
+            object_t *vb = integer_new(100 + i);
+            assert_true(list_append(a, va));
+            assert_true(list_append(b, vb));
+            object_refcount_dec(va);
+            object_refcount_dec(vb);
+        }
+
+        // Form mutual cycle via front insert and attach live_escape
+        assert_true(list_insert(a, 0, b));
+        assert_true(list_insert(b, 0, a));
+        assert_true(list_insert(a, 5, live_escape));
+
+        // Pop a few elements to ensure shifted buffers still trace/sweep cleanly
+        object_t *p = list_pop(b, 3);
+        assert_not_null(p);
+        object_refcount_dec(p);
+
+        // Drop local handles so cycle is unrooted; live_escape held by frame + a
+        object_refcount_dec(live_escape);
+        object_refcount_dec(a);
+        object_refcount_dec(b);
+        assert_size(live_escape->refcount, ==, 2);
+
+        gc_collect();
+
+        assert_true(boot_is_freed(a));
+        assert_true(boot_is_freed(b));
+        assert_false(boot_is_freed(live_escape));
+        assert_size(live_escape->refcount, ==, 1);
+
+        frame_free(vm_frame_pop());
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest list_tests[] = {
     munit_test("/list_new_empty", test_list_new_empty),
     munit_test("/list_check", test_list_check),
@@ -970,6 +1451,23 @@ MunitTest list_tests[] = {
         test_list_pop_immortal_and_self_cycle
     ),
     munit_test("/list_pop_tail", test_list_pop_tail),
+    munit_test(
+        "/list_insert_positions_and_order",
+        test_list_insert_positions_and_order
+    ),
+    munit_test("/list_insert_invalid", test_list_insert_rejects_invalid_inputs),
+    munit_test("/list_insert_alloc_failure", test_list_insert_alloc_failure),
+    munit_test("/list_insert_capacity_overflow", test_list_insert_capacity_overflow),
+    munit_test("/list_byte_size_overflow", test_list_byte_size_overflow),
+    munit_test(
+        "/list_interleaved_mutation_oracle",
+        test_list_interleaved_mutation_oracle
+    ),
+    munit_test(
+        "/list_duplicate_element_refcount_parity",
+        test_list_duplicate_element_refcount_parity
+    ),
+    munit_test("/list_grown_cycle_gc_collection", test_list_grown_cycle_gc_collection),
     munit_test("/list_set", test_list_set),
     munit_test("/list_set_outside", test_list_set_outside_bounds),
     munit_test("/list_set_invalid", test_list_set_rejects_invalid_inputs),
