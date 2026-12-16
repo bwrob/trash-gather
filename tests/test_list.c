@@ -698,12 +698,224 @@ munit_case(
     }
 );
 
+/**
+ * @brief Test list_check predicate on NULL, non-list, and list objects.
+ */
+munit_case(
+    RUN,
+    test_list_check,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *num = integer_new(42);
+
+        assert_false(list_check(NULL));
+        assert_false(list_check(num));
+        assert_true(list_check(list));
+
+        vm_free();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Test popping elements from middle, front, and tail while preserving
+ * order of remaining elements and supporting reuse after emptying.
+ */
+munit_case(
+    RUN,
+    test_list_pop_positions_and_order,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *items[5];
+        for (int i = 0; i < 5; i++)
+        {
+            items[i] = integer_new((i + 1) * 10);
+            assert_true(list_append(list, items[i]));
+            object_refcount_dec(items[i]);
+        }
+
+        // [10, 20, 30, 40, 50] -> pop middle (index 2: 30)
+        object_t *popped = list_pop(list, 2);
+        assert_ptr_equal(popped, items[2]);
+        assert_int(popped->data.v_int, ==, 30);
+        assert_size(list->data.v_list.size, ==, 4);
+        assert_ptr_equal(list_get(list, 0), items[0]);
+        assert_ptr_equal(list_get(list, 1), items[1]);
+        assert_ptr_equal(list_get(list, 2), items[3]);
+        assert_ptr_equal(list_get(list, 3), items[4]);
+        object_refcount_dec(popped);
+
+        // [10, 20, 40, 50] -> pop front (index 0: 10)
+        popped = list_pop(list, 0);
+        assert_ptr_equal(popped, items[0]);
+        assert_size(list->data.v_list.size, ==, 3);
+        assert_ptr_equal(list_get(list, 0), items[1]);
+        assert_ptr_equal(list_get(list, 1), items[3]);
+        assert_ptr_equal(list_get(list, 2), items[4]);
+        object_refcount_dec(popped);
+
+        // [20, 40, 50] -> pop tail (index 2: 50)
+        popped = list_pop(list, 2);
+        assert_ptr_equal(popped, items[4]);
+        assert_size(list->data.v_list.size, ==, 2);
+        assert_ptr_equal(list_get(list, 0), items[1]);
+        assert_ptr_equal(list_get(list, 1), items[3]);
+        object_refcount_dec(popped);
+
+        // Pop remaining two elements until empty
+        popped = list_pop(list, 1);
+        assert_ptr_equal(popped, items[3]);
+        object_refcount_dec(popped);
+
+        popped = list_pop(list, 0);
+        assert_ptr_equal(popped, items[1]);
+        object_refcount_dec(popped);
+
+        assert_size(list->data.v_list.size, ==, 0);
+        assert_null(list_pop(list, 0));
+
+        // Reuse emptied list via append
+        object_t *fresh = integer_new(99);
+        assert_true(list_append(list, fresh));
+        assert_size(list->data.v_list.size, ==, 1);
+        assert_ptr_equal(list_get(list, 0), fresh);
+
+        object_refcount_dec(fresh);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: popping a sole-owned element transfers ownership to
+ * the caller so it survives list destruction and frees only when caller drops it.
+ */
+munit_case(
+    RUN,
+    test_list_pop_transfers_ownership_sole_owner,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *sole = string_new("sole_owner");
+
+        assert_true(list_append(list, sole));
+        // Drop caller ref so list is the sole owner (refcount == 1)
+        object_refcount_dec(sole);
+        assert_size(sole->refcount, ==, 1);
+
+        object_t *popped = list_pop(list, 0);
+        assert_ptr_equal(popped, sole);
+        assert_false(boot_is_freed(popped));
+        assert_size(popped->refcount, ==, 1, "pop must transfer ownership intact");
+        assert_size(list->data.v_list.size, ==, 0);
+
+        // Destroying the now-empty list must not touch popped
+        object_refcount_dec(list);
+        assert_true(boot_is_freed(list));
+        assert_false(boot_is_freed(popped));
+        assert_string_equal(popped->data.v_string, "sole_owner");
+
+        // Caller releasing its transferred ref frees popped
+        object_refcount_dec(popped);
+        assert_true(boot_is_freed(popped));
+
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: list_pop rejects NULL, non-list, empty list, and
+ * out-of-bounds indices without mutating existing elements or refcounts.
+ */
+munit_case(
+    RUN,
+    test_list_pop_rejects_invalid_inputs,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *not_list = integer_new(7);
+        object_t *elem = integer_new(42);
+
+        assert_null(list_pop(NULL, 0));
+        assert_null(list_pop(not_list, 0));
+        assert_null(list_pop(list, 0));
+
+        assert_true(list_append(list, elem));
+        assert_null(list_pop(list, 1));
+        assert_null(list_pop(list, SIZE_MAX));
+
+        assert_size(list->data.v_list.size, ==, 1);
+        assert_ptr_equal(list_get(list, 0), elem);
+        assert_size(elem->refcount, ==, 2);
+
+        object_refcount_dec(elem);
+        object_refcount_dec(not_list);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
+/**
+ * @brief Adversarial test: popping an immortal (None) and breaking a
+ * self-referential list cycle via list_pop.
+ */
+munit_case(
+    RUN,
+    test_list_pop_immortal_and_self_cycle,
+    {
+        vm_new();
+        object_t *none = none_get();
+        object_t *list = list_new();
+
+        assert_true(list_append(list, none));
+        assert_true(list_append(list, list));
+        assert_size(list->refcount, ==, 2);
+
+        object_t *popped_none = list_pop(list, 0);
+        assert_ptr_equal(popped_none, none);
+        assert_size(none->refcount, ==, OBJECT_IMMORTAL_REFCOUNT);
+        object_refcount_dec(popped_none);
+        assert_false(boot_is_freed(none));
+
+        // Popping self breaks the cycle and transfers the self-reference back
+        object_t *popped_self = list_pop(list, 0);
+        assert_ptr_equal(popped_self, list);
+        assert_size(list->refcount, ==, 2);
+        assert_size(list->data.v_list.size, ==, 0);
+
+        // Dropping both caller handles frees list purely via refcount
+        object_refcount_dec(popped_self);
+        assert_false(boot_is_freed(list));
+        object_refcount_dec(list);
+        assert_true(boot_is_freed(list));
+
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest list_tests[] = {
     munit_test("/list_new_empty", test_list_new_empty),
+    munit_test("/list_check", test_list_check),
     munit_test("/list_append_growth_and_order", test_list_append_growth_and_order),
     munit_test("/list_append_invalid", test_list_append_rejects_invalid_inputs),
     munit_test("/list_append_alloc_failure", test_list_append_alloc_failure),
     munit_test("/list_append_capacity_overflow", test_list_append_capacity_overflow),
+    munit_test("/list_pop_positions_and_order", test_list_pop_positions_and_order),
+    munit_test(
+        "/list_pop_transfers_ownership_sole_owner",
+        test_list_pop_transfers_ownership_sole_owner
+    ),
+    munit_test("/list_pop_invalid", test_list_pop_rejects_invalid_inputs),
+    munit_test(
+        "/list_pop_immortal_and_self_cycle",
+        test_list_pop_immortal_and_self_cycle
+    ),
     munit_test("/list_set", test_list_set),
     munit_test("/list_set_outside", test_list_set_outside_bounds),
     munit_test("/list_set_invalid", test_list_set_rejects_invalid_inputs),
