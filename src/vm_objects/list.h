@@ -37,6 +37,10 @@ object_t *list_pop(
     size_t index
 );
 
+object_t *list_pop_tail(
+    object_t *list
+);
+
 object_t *list_get(
     object_t *list,
     size_t index

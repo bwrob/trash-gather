@@ -156,20 +156,39 @@ object_t *list_pop(
     {
         return NULL;
     }
-
     if (index >= data->size)
     {
         return NULL;
     }
 
     object_t *obj = data->elements[index];
-    memmove(
-        &data->elements[index], &data->elements[index + 1],
-        sizeof(object_t *) * (data->size - index - 1)
-    );
+
+    // For tail pop don't call memmove
+    if (index < data->size - 1)
+        memmove(
+            &data->elements[index], &data->elements[index + 1],
+            sizeof(object_t *) * (data->size - index - 1)
+        );
+
     data->size--;
     data->elements[data->size] = NULL;
     return obj;
+}
+
+object_t *list_pop_tail(
+    object_t *list
+)
+{
+    list_t *data = list_data(list);
+    if (data == NULL)
+    {
+        return NULL;
+    }
+    if (data->size == 0)
+    {
+        return NULL;
+    }
+    return list_pop(list, data->size - 1);
 }
 
 object_t *list_get(

@@ -899,6 +899,59 @@ munit_case(
     }
 );
 
+/**
+ * @brief Adversarial test: list_pop_tail handles NULL, non-list, empty list,
+ * and LIFO tail popping with ownership transfer.
+ */
+munit_case(
+    RUN,
+    test_list_pop_tail,
+    {
+        vm_new();
+        object_t *list = list_new();
+        object_t *not_list = integer_new(7);
+
+        assert_null(list_pop_tail(NULL));
+        assert_null(list_pop_tail(not_list));
+        assert_null(list_pop_tail(list));
+
+        object_t *a = integer_new(10);
+        object_t *b = integer_new(20);
+        object_t *c = integer_new(30);
+        assert_true(list_append(list, a));
+        assert_true(list_append(list, b));
+        assert_true(list_append(list, c));
+        object_refcount_dec(a);
+        object_refcount_dec(b);
+        object_refcount_dec(c);
+
+        object_t *p1 = list_pop_tail(list);
+        assert_ptr_equal(p1, c);
+        assert_size(p1->refcount, ==, 1);
+        assert_size(list->data.v_list.size, ==, 2);
+
+        object_t *p2 = list_pop_tail(list);
+        assert_ptr_equal(p2, b);
+        assert_size(p2->refcount, ==, 1);
+        assert_size(list->data.v_list.size, ==, 1);
+
+        object_t *p3 = list_pop_tail(list);
+        assert_ptr_equal(p3, a);
+        assert_size(p3->refcount, ==, 1);
+        assert_size(list->data.v_list.size, ==, 0);
+
+        assert_null(list_pop_tail(list));
+
+        object_refcount_dec(p1);
+        object_refcount_dec(p2);
+        object_refcount_dec(p3);
+        object_refcount_dec(not_list);
+        object_refcount_dec(list);
+        vm_cleanup_after_refcount();
+        assert(boot_all_freed());
+    }
+);
+
 MunitTest list_tests[] = {
     munit_test("/list_new_empty", test_list_new_empty),
     munit_test("/list_check", test_list_check),
@@ -916,6 +969,7 @@ MunitTest list_tests[] = {
         "/list_pop_immortal_and_self_cycle",
         test_list_pop_immortal_and_self_cycle
     ),
+    munit_test("/list_pop_tail", test_list_pop_tail),
     munit_test("/list_set", test_list_set),
     munit_test("/list_set_outside", test_list_set_outside_bounds),
     munit_test("/list_set_invalid", test_list_set_rejects_invalid_inputs),
