@@ -11,8 +11,7 @@
 
 // Object structs
 
-typedef enum ObjectKind
-{
+typedef enum ObjectKind {
     INVALID,
     INTEGER,
     FLOAT,
@@ -22,8 +21,7 @@ typedef enum ObjectKind
     NONE,
 } object_kind_t;
 
-typedef union ObjectData
-{
+typedef union ObjectData {
     int v_int;
     float v_float;
     char *v_string;
@@ -31,8 +29,7 @@ typedef union ObjectData
     list_t v_list;
 } object_data_t;
 
-struct Object
-{
+struct Object {
     bool is_marked;
     size_t refcount;
     size_t tracker_id;
@@ -40,77 +37,34 @@ struct Object
     object_data_t data;
 };
 
-typedef void (*object_visitor_t)(object_t *obj, void*  ctx);
+typedef void (*object_visitor_t)(object_t *obj, void *ctx);
 
 // Construction
 
-object_t *object_new(
-    void
-);
-
-object_t *integer_new(
-    int value
-);
-
-object_t *float_new(
-    float value
-);
-
-object_t *string_new(
-    const char *value
-);
+object_t *object_new(void);
+object_t *integer_new(int value);
+object_t *float_new(float value);
+object_t *string_new(const char *value);
 
 // None
 
-object_t *none_get(
-    void
-);
-
-object_t *none_create(
-    void
-);
+object_t *none_get(void);
+object_t *none_create(void);
 
 // Polymorfic object functions
 
-object_t *object_add(
-    object_t *a,
-    object_t *b
-);
-
-int64_t object_len(
-    const object_t *obj
-);
-
-void object_visit_children(
-    object_t *obj,
-    object_visitor_t visitor,
-    void *ctx
-);
+object_t *object_add(object_t *a, object_t *b);
+int64_t object_len(const object_t *obj);
+void object_visit_children(object_t *obj, object_visitor_t visitor, void *ctx);
 
 // Memory managment
 
-void object_refcount_inc(
-    object_t *obj
-);
-
-void object_refcount_dec(
-    object_t *obj
-);
-
-void object_free_payload(
-    object_t *obj
-);
-
-void object_free(
-    object_t *obj
-);
+void object_refcount_inc(object_t *obj);
+void object_refcount_dec(object_t *obj);
+void object_free(object_t *obj);
+void object_free_payload(object_t *obj);
 
 // Immortality
 
-object_t *immortal_new(
-    void
-);
-
-bool object_is_immortal(
-    const object_t *obj
-);
+object_t *immortal_new(void);
+bool object_is_immortal(const object_t *obj);

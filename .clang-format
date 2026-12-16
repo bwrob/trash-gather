@@ -1,20 +1,21 @@
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: Latest
-IndentWidth: 4
-IndentCaseLabels: true
 
+IndentWidth: 4
 TabWidth: 4
 UseTab: Never
-ColumnLimit: 88
-BreakBeforeBraces: Allman
+IndentCaseLabels: true
+ColumnLimit: 100
+
+BreakBeforeBraces: Attach
 AlignAfterOpenBracket: BlockIndent
-BreakFunctionDeclarationParameters: true
-BreakFunctionDefinitionParameters: true
 BinPackParameters: false
 AllowAllParametersOfDeclarationOnNextLine: false
 AllowShortBlocksOnASingleLine: Empty
 AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+
 PointerAlignment: Right
 SortIncludes: true
 IncludeBlocks: Regroup

@@ -40,10 +40,6 @@ static const MunitSuite master_suite = {
     (char *)"", NULL, child_suites, 1, MUNIT_SUITE_OPTION_NONE,
 };
 
-int main(
-    int argc,
-    char *argv[]
-)
-{
+int main(int argc, char *argv[]) {
     return munit_suite_main(&master_suite, NULL, argc, argv);
 }
