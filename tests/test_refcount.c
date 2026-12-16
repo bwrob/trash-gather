@@ -168,12 +168,12 @@ munit_case(
     test_cycle_refcount_limitation,
     {
         vm_new();
-        object_t *arr_a = list_new(1);
-        object_t *arr_b = list_new(1);
+        object_t *arr_a = list_new();
+        object_t *arr_b = list_new();
 
         // arr_a -> arr_b and arr_b -> arr_a
-        list_set(arr_a, 0, arr_b);
-        list_set(arr_b, 0, arr_a);
+        assert_true(list_append(arr_a, arr_b));
+        assert_true(list_append(arr_b, arr_a));
 
         assert_int(arr_a->refcount, ==, 2, "arr_a referenced by caller and arr_b");
         assert_int(arr_b->refcount, ==, 2, "arr_b referenced by caller and arr_a");
@@ -217,10 +217,10 @@ munit_case(
         // Allocate local hierarchy of mortal objects and containers
         object_t *val1 = integer_new(42);
         object_t *val2 = string_new("checkpoint_test");
-        object_t *lst = list_new(3);
-        list_set(lst, 0, val1);
-        list_set(lst, 1, val2);
-        list_set(lst, 2, none);
+        object_t *lst = list_new();
+        assert_true(list_append(lst, val1));
+        assert_true(list_append(lst, val2));
+        assert_true(list_append(lst, none));
 
         object_t *tup = tuple_new_2(lst, t0);
 

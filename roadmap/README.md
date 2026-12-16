@@ -56,7 +56,7 @@ flowchart TD
       m_70b20d3["Small Integer<br/>Caching"]:::planned
       m_e67154d["Immutable ASCII<br/>String Object"]:::planned
       m_b0c1d8b["Sequence Negative<br/>Indexing"]:::planned
-      m_d7b5feb["Dynamic Resizable<br/>List Mutations"]:::planned
+      m_d7b5feb["Dynamic Resizable<br/>List Mutations"]:::completed
       m_37c67d7["Sequence Reversal &amp;<br/>Shallow Copy"]:::planned
     end
     subgraph T1_Ergo ["C17 Constructors & Arenas"]
@@ -393,7 +393,7 @@ ______
 1. **[Dynamic Resizable List Mutations](d7b5feb_dynamic_resizable_list.md)**
 
    - **ID:** `d7b5feb`
-   - **Status:** 📋 Planned
+   - **Status:** ✅ Completed
    - **Difficulty:** 1 / 5
    - **Prerequisites:** [`b81f9a7`](b81f9a7_polymorphic_sequence_length.md)
    - **Focus:** Grow and mutate a list while preserving element order and ownership. Aim for amortized $O(1)$ append.

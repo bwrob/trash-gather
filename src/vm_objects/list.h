@@ -14,13 +14,37 @@ typedef struct
 } list_t;
 
 object_t *list_new(
-    size_t size
+    void
+);
+
+bool list_check(
+    object_t *obj
 );
 
 bool list_set(
     object_t *list,
     size_t index,
     object_t *value
+);
+
+bool list_insert(
+    object_t *list,
+    size_t index,
+    object_t *value
+);
+
+bool list_append(
+    object_t *list,
+    object_t *value
+);
+
+object_t *list_pop(
+    object_t *list,
+    size_t index
+);
+
+object_t *list_pop_tail(
+    object_t *list
 );
 
 object_t *list_get(

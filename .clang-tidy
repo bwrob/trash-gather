@@ -11,6 +11,7 @@ Checks: '
   -readability-braces-around-statements,
   -readability-inconsistent-declaration-parameter-name,
   -bugprone-reserved-identifier,
+  -bugprone-easily-swappable-parameters,
   -bugprone-multi-level-implicit-pointer-conversion,
   -bugprone-narrowing-conversions,
   -clang-analyzer-security.insecureAPI.strcpy,

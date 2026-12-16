@@ -1,7 +1,7 @@
 # Milestone: Dynamic Resizable List Mutations
 
 **ID:** `d7b5feb`\
-**Status:** Planned\
+**Status:** Completed\
 **Difficulty:** 1 / 5\
 **Focus:** Grow and mutate a list while preserving element order and ownership. Aim for amortized $O(1)$ append.\
 **Prerequisites:** [Polymorphic Sequence Length Protocol](b81f9a7_polymorphic_sequence_length.md)
